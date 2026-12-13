@@ -1,1 +1,16 @@
+# Reference clone of the glass crate (pulled in as a git dependency instead)
 liquid-glass/
+
+# Frontend
+node_modules/
+dist/
+
+# Rust / Tauri
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Editors / OS
+.vscode/
+.DS_Store
+Thumbs.db
+*.log

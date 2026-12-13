@@ -1,0 +1,156 @@
+//! The island: host window, glass backdrop, pointer tracking.
+
+pub mod geometry;
+mod glass;
+mod hover;
+mod window;
+
+use std::sync::{atomic::AtomicBool, Arc, Mutex};
+
+use tauri::{AppHandle, Manager, State, WebviewWindow};
+
+use crate::settings::{Settings, Theme};
+use geometry::{IslandRect, RectTransition, CANVAS_WIDTH};
+use glass::IslandGlass;
+
+pub const WINDOW_LABEL: &str = "island";
+
+/// State the hover thread reads without touching the glass lock.
+pub struct IslandShared {
+    /// Canvas top-left in screen pixels.
+    pub origin: Mutex<(i32, i32)>,
+    /// The visible island inside the canvas.
+    pub rect: Mutex<IslandRect>,
+    pub shutdown: AtomicBool,
+}
+
+pub struct Island {
+    pub shared: Arc<IslandShared>,
+    glass: Mutex<IslandGlass>,
+}
+
+/// The collapsed island, centred at the top of the canvas.
+fn compact_rect(settings: &Settings) -> IslandRect {
+    let width = settings.compact_width as f32;
+    IslandRect {
+        x: (CANVAS_WIDTH as f32 - width) / 2.0,
+        y: 0.0,
+        width,
+        height: settings.compact_height as f32,
+        radius: settings.corner_radius,
+    }
+}
+
+/// Builds the island on the main thread during app setup.
+pub fn setup(app: &AppHandle, settings: &Settings) -> anyhow::Result<()> {
+    let window: WebviewWindow = app
+        .get_webview_window(WINDOW_LABEL)
+        .ok_or_else(|| anyhow::anyhow!("island window missing from tauri.conf.json"))?;
+
+    let origin = window::position(&window, settings.placement)?;
+    let hwnd = window.hwnd()?.0 as isize;
+    window::apply_host_styles(hwnd)?;
+
+    let rect = compact_rect(settings);
+    let mut glass = IslandGlass::new(hwnd);
+    if settings.theme == Theme::LiquidGlass {
+        // Glass failing (old GPU, capture blocked by policy) must not stop
+        // the island: the frontend falls back to a solid theme.
+        if let Err(error) = glass.enable(rect) {
+            log::warn!("liquid glass unavailable, using a solid island: {error}");
+        }
+    }
+
+    let shared = Arc::new(IslandShared {
+        origin: Mutex::new(origin),
+        rect: Mutex::new(rect),
+        shutdown: AtomicBool::new(false),
+    });
+    hover::spawn(window.clone(), shared.clone());
+
+    app.manage(Island {
+        shared,
+        glass: Mutex::new(glass),
+    });
+    window.show()?;
+    Ok(())
+}
+
+// ---------------------------------------------------------------- commands
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IslandInfo {
+    canvas_width: u32,
+    canvas_height: u32,
+    glass: bool,
+}
+
+#[tauri::command]
+pub fn island_info(island: State<'_, Island>) -> IslandInfo {
+    IslandInfo {
+        canvas_width: geometry::CANVAS_WIDTH,
+        canvas_height: geometry::CANVAS_HEIGHT,
+        glass: island.glass.lock().unwrap().is_enabled(),
+    }
+}
+
+/// The frontend reports where the island is going; the hover hit-area
+/// follows instantly and the glass glides there with the same easing as
+/// the DOM transition.
+#[tauri::command]
+pub fn island_set_rect(
+    island: State<'_, Island>,
+    rect: IslandRect,
+    transition: Option<RectTransition>,
+) -> Result<(), String> {
+    *island.shared.rect.lock().unwrap() = rect;
+    island
+        .glass
+        .lock()
+        .unwrap()
+        .move_to(rect, transition.unwrap_or_default())
+}
+
+/// Re-applies placement after a settings change or a display change.
+#[tauri::command]
+pub fn island_reposition(
+    app: AppHandle,
+    island: State<'_, Island>,
+    settings: State<'_, crate::AppSettings>,
+) -> Result<(), String> {
+    let window = app
+        .get_webview_window(WINDOW_LABEL)
+        .ok_or("island window missing")?;
+    let placement = settings.0.lock().unwrap().placement;
+    let origin = window::position(&window, placement).map_err(|e| e.to_string())?;
+    *island.shared.origin.lock().unwrap() = origin;
+    island.glass.lock().unwrap().sync_bounds()
+}
+
+/// Switches between the glass and the solid themes. Creating the glass
+/// surface touches the host window, so it runs on the main thread.
+#[tauri::command]
+pub fn island_set_glass(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let handle = app.clone();
+    app.run_on_main_thread(move || {
+        let island = handle.state::<Island>();
+        let rect = *island.shared.rect.lock().unwrap();
+        let mut glass = island.glass.lock().unwrap();
+        if enabled {
+            if let Err(error) = glass.enable(rect) {
+                log::warn!("could not enable liquid glass: {error}");
+            }
+        } else {
+            glass.disable();
+        }
+    })
+    .map_err(|e| e.to_string())
+}
+
+/// Pauses glass rendering while a fullscreen app owns the screen.
+pub fn set_glass_paused(app: &AppHandle, paused: bool) {
+    if let Some(island) = app.try_state::<Island>() {
+        island.glass.lock().unwrap().set_paused(paused);
+    }
+}

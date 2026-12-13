@@ -1,0 +1,64 @@
+[package]
+name = "driplet"
+version = "0.1.0"
+description = "A Dynamic Island for Windows 10 & 11"
+edition = "2021"
+default-run = "driplet"
+
+[lib]
+name = "driplet_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "driplet"
+path = "src/main.rs"
+
+# The liquid-glass broker must sit beside driplet.exe as `glass-broker.exe`.
+# It is compiled from this crate so it shares the exact protocol build.
+[[bin]]
+name = "glass-broker"
+path = "src/bin/glass-broker.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-global-shortcut = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+log = "0.4"
+base64 = "0.22"
+arboard = "3"
+sysinfo = "0.33"
+winreg = "0.52"
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+
+# Pinned to the commit Driplet was built against. Bump deliberately.
+liquid-glass = { git = "https://github.com/alphamerics/liquid-glass", rev = "50ee08e5e80d41a89f87991e538207fa7d277258" }
+
+# Same major as liquid-glass so only one copy of the bindings is compiled.
+windows = { version = "0.58", features = [
+  "Foundation",
+  "Foundation_Collections",
+  "Media_Control",
+  "Storage_Streams",
+  "Win32_Foundation",
+  "Win32_Media_Audio",
+  "Win32_Media_Audio_Endpoints",
+  "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_Variant",
+  "Win32_System_DataExchange",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

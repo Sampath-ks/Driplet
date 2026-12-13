@@ -2,10 +2,10 @@
 
 **A native Dynamic Island for Windows 10 & 11.**
 
-Driplet adds a small, customizable island to the top edge of your screen. Rest your pointer on it and it expands into a hub for your media, files, system controls, widgets and games. It is native (no web view), light on resources, and everything stays on your PC.
+Driplet adds a small, customizable island to the top edge of your screen. Rest your pointer on it and it expands into a hub for your media, files, system controls, widgets and games. It has a Rust core with a small web UI, it is light on resources, and everything stays on your PC.
 
 ## Why Driplet
-- **Native and lightweight.** Built for a tiny memory footprint and close to 0% CPU at idle.
+- **Lightweight.** A Rust core with a small WebView2 UI, built for a low memory footprint and close to 0% CPU at idle.
 - **Private by design.** No account, no telemetry, no ads. Clipboard, notifications and settings never leave your machine.
 - **One island instead of many apps.** It replaces a pile of separate utilities.
 - **Cleaner flows.** The same feature set as other island apps, with the rough parts of their UX reworked (see [Improved Flows](#improved-flows)).
@@ -49,9 +49,37 @@ Driplet adds a small, customizable island to the top edge of your screen. Rest y
 
 ## Requirements
 - Windows 10 (2004+) or Windows 11
+- WebView2 Runtime (preinstalled on Windows 11)
 
 ## Tech Stack
-<!-- TODO: e.g. C# / .NET 8 + WinUI 3, Win32 interop -->
+- **Core:** Rust + [Tauri 2](https://tauri.app)
+- **UI:** React 19 + TypeScript + Vite, state in Zustand
+- **Glass:** [`liquid-glass`](https://github.com/alphamerics/liquid-glass) (MIT): D3D11 + Windows Graphics Capture, refraction and dual-Kawase blur
+- **Windows APIs:** `windows` crate (GSMTC media sessions, Core Audio, shell state)
+
+## Project Structure
+```
+src/                    React UI (runs inside the island window)
+  island/               mode machine (compact / peek / expanded) and views
+  features/<name>/      one folder per feature panel + registry.tsx
+  state/                live store + backend event subscriptions
+  lib/                  typed IPC (ipc.ts), shared types, helpers
+  styles/               tokens, themes, island styles
+src-tauri/              Rust core
+  src/island/           host window, glass surface, hover tracking
+  src/features/         one module per feature: service + commands
+  src/bin/glass-broker.rs  the shared capture/blur process
+docs/ARCHITECTURE.md    how the pieces fit together
+```
+
+## Development
+Prerequisites: Node 20+, Rust stable (MSVC toolchain), Visual Studio Build Tools with "Desktop development with C++".
+
+```powershell
+npm install
+npm run tauri dev      # runs the island with hot reload
+npm run tauri build    # installer in src-tauri/target/release/bundle
+```
 
 ## Roadmap
 - [ ] Per-monitor islands
@@ -60,4 +88,4 @@ Driplet adds a small, customizable island to the top edge of your screen. Rest y
 - [ ] Calendar in the island
 
 ## License
-<!-- TODO -->
+<!-- TODO: choose a license. Keep liquid-glass's MIT notice in any distribution. -->

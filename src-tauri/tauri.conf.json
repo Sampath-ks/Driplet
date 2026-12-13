@@ -1,0 +1,47 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Driplet",
+  "version": "0.1.0",
+  "identifier": "app.driplet.island",
+  "build": {
+    "beforeDevCommand": "npm run broker && npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run broker:release && npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "island",
+        "title": "Driplet",
+        "url": "index.html",
+        "width": 720,
+        "height": 480,
+        "transparent": true,
+        "decorations": false,
+        "shadow": false,
+        "resizable": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "focus": false,
+        "visible": false,
+        "backgroundColor": "#00000000",
+        "additionalBrowserArgs": "--force-device-scale-factor=1 --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost https://lrclib.net"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis",
+      "msi"
+    ],
+    "icon": [
+      "icons/icon.ico"
+    ],
+    "externalBin": []
+  }
+}

@@ -1,0 +1,27 @@
+:root {
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --text: rgba(255, 255, 255, 0.95);
+  --text-muted: rgba(255, 255, 255, 0.6);
+  --hairline: rgba(255, 255, 255, 0.14);
+  --fill: rgba(255, 255, 255, 0.08);
+  --fill-strong: rgba(255, 255, 255, 0.16);
+  --accent: #5ac8fa;
+  --live: #34c759;
+  --danger: #ff453a;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+}
+
+/* Island surfaces per theme. Liquid glass is drawn natively beneath the
+   webview, so its surface stays almost transparent. */
+.theme-liquid-glass { --surface: rgba(20, 20, 24, 0.12); --edge: rgba(255, 255, 255, 0.22); }
+.theme-black        { --surface: #000;                    --edge: rgba(255, 255, 255, 0.06); }
+.theme-graphite     { --surface: #2a2a2e;                 --edge: rgba(255, 255, 255, 0.1); }
+.theme-acrylic      { --surface: rgba(32, 32, 36, 0.78);  --edge: rgba(255, 255, 255, 0.12); }
+.theme-soft         { --surface: #3b3550;                 --edge: rgba(255, 255, 255, 0.12); }

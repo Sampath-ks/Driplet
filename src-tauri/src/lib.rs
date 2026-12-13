@@ -1,0 +1,138 @@
+//! Driplet: a Dynamic Island for Windows.
+//!
+//! - `island`   the host window, liquid-glass backdrop and hover tracking
+//! - `features` one module per island feature (services + commands)
+//! - `settings` persisted user settings
+
+mod com;
+mod features;
+mod island;
+mod settings;
+
+use std::sync::Mutex;
+
+use tauri::{
+    menu::{Menu, MenuItem},
+    tray::TrayIconBuilder,
+    AppHandle, DragDropEvent, Emitter, Manager, State, WindowEvent,
+};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+
+use features::{audio, clipboard, media, mic_monitor, reminders, shelf, system_stats};
+use settings::Settings;
+
+pub struct AppSettings(pub Mutex<Settings>);
+
+#[tauri::command]
+fn settings_get(state: State<'_, AppSettings>) -> Settings {
+    state.0.lock().unwrap().clone()
+}
+
+#[tauri::command]
+fn settings_set(app: AppHandle, state: State<'_, AppSettings>, settings: Settings) -> Result<(), String> {
+    settings::save(&settings).map_err(|e| e.to_string())?;
+    *state.0.lock().unwrap() = settings.clone();
+    let _ = app.emit("settings://changed", settings);
+    Ok(())
+}
+
+fn mic_shortcut() -> Shortcut {
+    // TODO(settings): parse `Settings::mic_mute_hotkey` instead.
+    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyM)
+}
+
+fn build_tray(app: &AppHandle) -> tauri::Result<()> {
+    let quit = MenuItem::with_id(app, "quit", "Quit Driplet", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&quit])?;
+    let mut tray = TrayIconBuilder::new()
+        .tooltip("Driplet")
+        .menu(&menu)
+        .on_menu_event(|app, event| {
+            if event.id().as_ref() == "quit" {
+                app.exit(0);
+            }
+        });
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.build(app)?;
+    Ok(())
+}
+
+pub fn run() {
+    let settings = settings::load();
+    let clipboard_history = clipboard::load();
+    let clipboard_items = clipboard_history.0.clone();
+    let reminder_store = reminders::load();
+
+    tauri::Builder::default()
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, shortcut, event| {
+                    if shortcut == &mic_shortcut() && event.state() == ShortcutState::Pressed {
+                        audio::toggle_mic(app);
+                    }
+                })
+                .build(),
+        )
+        .manage(AppSettings(Mutex::new(settings.clone())))
+        .manage(clipboard_history)
+        .manage(shelf::Shelf::default())
+        .manage(reminder_store.clone())
+        .setup(move |app| {
+            let handle = app.handle().clone();
+
+            island::setup(&handle, &settings)?;
+            build_tray(&handle)?;
+
+            if let Err(error) = handle.global_shortcut().register(mic_shortcut()) {
+                log::warn!("mic hotkey unavailable (taken by another app?): {error}");
+            }
+
+            // Background services.
+            media::spawn(handle.clone());
+            mic_monitor::spawn(handle.clone());
+            system_stats::spawn(handle.clone());
+            clipboard::spawn(handle.clone(), clipboard_items, settings.clipboard_history_limit);
+            reminders::spawn(handle.clone(), reminder_store);
+
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) = event {
+                let shelf = window.state::<shelf::Shelf>();
+                let items = shelf::add_paths(&shelf, paths.clone());
+                let _ = window.emit("shelf://update", items);
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            settings_get,
+            settings_set,
+            features::features_catalog,
+            island::island_info,
+            island::island_set_rect,
+            island::island_reposition,
+            island::island_set_glass,
+            media::media_control,
+            media::media_seek,
+            audio::audio_get_volume,
+            audio::audio_set_volume,
+            audio::audio_set_muted,
+            audio::mic_get_muted,
+            audio::mic_set_muted,
+            clipboard::clipboard_list,
+            clipboard::clipboard_pin,
+            clipboard::clipboard_delete,
+            clipboard::clipboard_copy,
+            shelf::shelf_list,
+            shelf::shelf_remove,
+            shelf::shelf_clear,
+            reminders::reminders_list,
+            reminders::reminders_add,
+            reminders::reminders_snooze,
+            reminders::reminders_done,
+            reminders::reminders_delete,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Driplet");
+}

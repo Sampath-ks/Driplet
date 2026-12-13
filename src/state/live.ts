@@ -1,0 +1,61 @@
+// Live data pushed by the backend. One store, filled by useBackendSync().
+
+import { create } from "zustand";
+import type {
+  ClipItem,
+  FeatureInfo,
+  NowPlaying,
+  Reminder,
+  Settings,
+  ShelfItem,
+  Stats,
+  VolumeState,
+} from "@/lib/types";
+
+/** A short-lived message the island "peeks" open to show. */
+export type Alert =
+  | { kind: "volume"; level: number; muted: boolean }
+  | { kind: "mic"; muted: boolean }
+  | { kind: "reminder"; reminder: Reminder }
+  | { kind: "shelf"; count: number };
+
+interface LiveState {
+  settings: Settings | null;
+  features: FeatureInfo[];
+  glass: boolean;
+  media: NowPlaying | null;
+  volume: VolumeState | null;
+  micMuted: boolean;
+  /** Apps holding a microphone right now (drives the call timer). */
+  micUsers: string[];
+  callStartedAt: number | null;
+  stats: Stats | null;
+  fullscreen: boolean;
+  clipboard: ClipItem[];
+  shelf: ShelfItem[];
+  reminders: Reminder[];
+  alert: Alert | null;
+  set: (patch: Partial<LiveState>) => void;
+  showAlert: (alert: Alert) => void;
+  clearAlert: () => void;
+}
+
+export const useLive = create<LiveState>((set) => ({
+  settings: null,
+  features: [],
+  glass: false,
+  media: null,
+  volume: null,
+  micMuted: false,
+  micUsers: [],
+  callStartedAt: null,
+  stats: null,
+  fullscreen: false,
+  clipboard: [],
+  shelf: [],
+  reminders: [],
+  alert: null,
+  set: (patch) => set(patch),
+  showAlert: (alert) => set({ alert }),
+  clearAlert: () => set({ alert: null }),
+}));
