@@ -2,6 +2,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  AppGroup,
   ClipItem,
   FeatureInfo,
   IslandInfo,
@@ -11,6 +12,7 @@ import type {
   Repeat,
   Settings,
   ShelfItem,
+  TaskbarInfo,
   VolumeState,
 } from "./types";
 
@@ -27,6 +29,16 @@ export const ipc = {
       invoke<void>("island_set_rect", { rect, transition }),
     reposition: () => invoke<void>("island_reposition"),
     setGlass: (enabled: boolean) => invoke<void>("island_set_glass", { enabled }),
+  },
+
+  taskbar: {
+    info: () => invoke<TaskbarInfo>("taskbar_info"),
+    setShape: (balls: number[][], tension: number) =>
+      invoke<void>("taskbar_set_shape", { balls, tension }),
+    setHitRect: (rect: IslandRect) => invoke<void>("taskbar_set_hit_rect", { rect }),
+    setEnabled: (enabled: boolean) => invoke<void>("taskbar_set_enabled", { enabled }),
+    apps: () => invoke<AppGroup[]>("taskbar_apps"),
+    activate: (hwnd: number) => invoke<void>("taskbar_activate", { hwnd }),
   },
 
   media: {

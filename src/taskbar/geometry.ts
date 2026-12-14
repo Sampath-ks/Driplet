@@ -1,0 +1,105 @@
+// Taskbar layout and the bar's silhouette.
+//
+// All numbers are canvas pixels (the webview runs at device scale 1, so CSS
+// px = physical px). Values were measured from the reference recording at
+// 1920×1080.
+
+export const CANVAS_HEIGHT = 170; // must match taskbar::CANVAS_HEIGHT in Rust
+export const BAR_HEIGHT = 52;
+export const BOTTOM_GAP = 6;
+export const BAR_TOP = CANVAS_HEIGHT - BOTTOM_GAP - BAR_HEIGHT;
+export const BAR_RADIUS = BAR_HEIGHT / 2;
+
+export const PAD_X = 14; // inner padding at each end
+export const SLOT = 46; // one app slot at rest
+export const ICON = 30; // icon glyph size at rest
+export const SECTION_GAP = 18; // gap between the app zone and the right side
+export const RIGHT_WIDTH = 392; // media + tray + clock + bell, fixed
+
+// Magnification: scale = 1 + MAG_AMOUNT · e^(−(d/MAG_SIGMA)²)
+export const MAG_AMOUNT = 0.62;
+export const MAG_SIGMA = 60;
+
+// The liquid bump on the top edge.
+export const BUMP_HEIGHT = 18; // how far it rises above the bar at full hover
+export const BUMP_HALF_WIDTH = 120; // ellipse x-extent
+const BUMP_SINK = 15; // how deep it hides inside the bar when "off"
+const BUMP_BOTTOM_INSET = 8; // keep the ellipse off the bar's bottom edge
+const METABALL_TENSION = 10;
+
+export interface BarFrame {
+  /** Left edge and width of the (possibly magnified) bar. */
+  x: number;
+  width: number;
+  /** Vertical offset of the whole bar (entrance animation), px down. */
+  offsetY: number;
+  /** Width of each app slot, in order. */
+  slots: number[];
+  scales: number[];
+  bumpX: number;
+  /** 0 … BUMP_HEIGHT */
+  bumpHeight: number;
+}
+
+export function barWidthFor(slotsTotal: number): number {
+  return PAD_X * 2 + slotsTotal + SECTION_GAP + RIGHT_WIDTH;
+}
+
+/** Centre of each slot when nothing is magnified (drives the scale curve). */
+export function restSlotCenters(count: number, canvasWidth: number): number[] {
+  const x0 = (canvasWidth - barWidthFor(count * SLOT)) / 2 + PAD_X;
+  return Array.from({ length: count }, (_, i) => x0 + SLOT * (i + 0.5));
+}
+
+export function magnification(distance: number, amount: number): number {
+  return 1 + MAG_AMOUNT * amount * Math.exp(-((distance / MAG_SIGMA) ** 2));
+}
+
+type Ball = [number, number, number, number, number, number];
+
+/**
+ * The silhouette as a metaball field for the native glass: a capsule made
+ * of two end circles and a near-rectangular body, plus an ellipse that
+ * rises through the top edge as the bump. High tension keeps the capsule
+ * joins tight (≈1.5 px swell) while the wide ellipse still meets the flat
+ * top with a soft fillet.
+ */
+export function metaballs(f: BarFrame): { balls: Ball[]; tension: number } {
+  const top = BAR_TOP + f.offsetY;
+  const bottom = top + BAR_HEIGHT;
+  const cy = top + BAR_RADIUS;
+  const r = BAR_RADIUS;
+  const x0 = f.x;
+  const x1 = f.x + f.width;
+  const balls: Ball[] = [
+    [x0 + r, cy, r, r, 1, 2],
+    [x1 - r, cy, r, r, 1, 2],
+    [(x0 + x1) / 2, cy, f.width / 2 - r, r, 1, 40],
+  ];
+  if (f.bumpHeight > 0.3) {
+    // Below a full hover the ellipse sinks into the bar instead of
+    // shrinking in place, so it fades out with no visible pop. The eased
+    // sink keeps the visible rise close to bumpHeight until the very end.
+    const rise = f.bumpHeight - BUMP_SINK * (1 - f.bumpHeight / BUMP_HEIGHT) ** 2;
+    const halfH = (BAR_HEIGHT - BUMP_BOTTOM_INSET + rise) / 2;
+    const cx = Math.min(Math.max(f.bumpX, x0 + r + 40), x1 - r - 40);
+    balls.push([cx, bottom - BUMP_BOTTOM_INSET - halfH, BUMP_HALF_WIDTH, halfH, 1, 2]);
+  }
+  return { balls, tension: METABALL_TENSION };
+}
+
+/** The same silhouette as an SVG path, for the solid (non-glass) themes. */
+export function svgPath(f: BarFrame): string {
+  const top = BAR_TOP + f.offsetY;
+  const bottom = top + BAR_HEIGHT;
+  const r = BAR_RADIUS;
+  const x0 = f.x;
+  const x1 = f.x + f.width;
+  const sigma = BUMP_HALF_WIDTH * 0.55;
+  const edge = (x: number) => top - f.bumpHeight * Math.exp(-(((x - f.bumpX) / sigma) ** 2));
+
+  let d = `M ${x0 + r} ${bottom} A ${r} ${r} 0 0 1 ${x0 + r} ${top}`;
+  for (let x = x0 + r; x <= x1 - r; x += 6) d += ` L ${x.toFixed(1)} ${edge(x).toFixed(2)}`;
+  d += ` L ${x1 - r} ${top} A ${r} ${r} 0 0 1 ${x1 - r} ${bottom} Z`;
+  return d;
+}

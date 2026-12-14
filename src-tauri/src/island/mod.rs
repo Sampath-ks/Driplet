@@ -2,8 +2,8 @@
 
 pub mod geometry;
 mod glass;
-mod hover;
-mod window;
+pub(crate) mod hover;
+pub(crate) mod window;
 
 use std::sync::{atomic::AtomicBool, Arc, Mutex};
 
@@ -66,7 +66,7 @@ pub fn setup(app: &AppHandle, settings: &Settings) -> anyhow::Result<()> {
         rect: Mutex::new(rect),
         shutdown: AtomicBool::new(false),
     });
-    hover::spawn(window.clone(), shared.clone());
+    hover::spawn(window.clone(), shared.clone(), "island://hover");
 
     app.manage(Island {
         shared,

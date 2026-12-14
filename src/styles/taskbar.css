@@ -1,0 +1,145 @@
+/* The taskbar canvas. With liquid glass the bar is drawn natively under the
+   webview from the same geometry; without it the SVG shape fills in. */
+
+.taskbar-canvas {
+  position: fixed;
+  inset: 0;
+}
+
+.taskbar-shape {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.taskbar-shape path {
+  fill: rgba(24, 28, 36, 0.86);
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 1;
+}
+/* Glass draws its own rim; a DOM outline would not match the native
+   metaball silhouette exactly, so it stays off. */
+.taskbar-canvas[data-glass="true"] .taskbar-shape {
+  display: none;
+}
+
+.taskbar-content {
+  position: absolute;
+}
+
+/* ------------------------------------------------------------ dock slots */
+
+.dock-slot {
+  position: absolute;
+  bottom: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.dock-icon {
+  display: grid;
+  place-items: center;
+  color: #fff;
+  /* Grow upward out of the bar, like the reference. */
+  transform-origin: 50% 85%;
+  will-change: transform;
+}
+
+.letter-tile {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 15px;
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
+}
+
+.run-dot {
+  position: absolute;
+  bottom: 3px;
+  width: 6px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.dock-tooltip {
+  position: absolute;
+  bottom: calc(100% + 34px);
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(10, 10, 12, 0.9);
+  color: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: fade-in 120ms ease-out;
+  text-transform: capitalize;
+}
+
+/* -------------------------------------------------------- right section */
+
+.taskbar-right {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.tray-btn {
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 30px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.tray-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.tray-media {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 12px;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+}
+.tray-media img,
+.tray-media-empty {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.tray-lang,
+.tray-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.15;
+  font-size: 12px;
+  font-weight: 600;
+}
+.tray-lang small,
+.tray-clock small {
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+.tray-status {
+  display: flex;
+  gap: 10px;
+}

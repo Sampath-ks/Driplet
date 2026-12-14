@@ -1,8 +1,11 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions for the island window",
-  "windows": ["island"],
+  "description": "Permissions for the island and taskbar windows",
+  "windows": [
+    "island",
+    "taskbar"
+  ],
   "permissions": [
     "core:default",
     "core:event:default",

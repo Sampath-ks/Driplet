@@ -4,6 +4,7 @@ import { App } from "./App";
 import "./styles/tokens.css";
 import "./styles/global.css";
 import "./styles/island.css";
+import "./styles/taskbar.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

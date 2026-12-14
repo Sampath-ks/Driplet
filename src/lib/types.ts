@@ -17,6 +17,7 @@ export interface Settings {
   clipboardHistoryLimit: number;
   gameStripEnabled: boolean;
   launchAtLogin: boolean;
+  taskbarMode: boolean;
 }
 
 export interface IslandRect {
@@ -94,4 +95,17 @@ export interface FeatureInfo {
   id: string;
   status: FeatureStatus;
   note: string;
+}
+
+export interface TaskbarInfo {
+  canvasWidth: number;
+  canvasHeight: number;
+  glass: boolean;
+}
+
+export interface AppGroup {
+  exe: string;
+  name: string;
+  title: string;
+  windows: number[];
 }

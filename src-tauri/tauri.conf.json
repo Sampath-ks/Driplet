@@ -27,6 +27,23 @@
         "visible": false,
         "backgroundColor": "#00000000",
         "additionalBrowserArgs": "--force-device-scale-factor=1 --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection"
+      },
+      {
+        "label": "taskbar",
+        "title": "Driplet Taskbar",
+        "url": "index.html?view=taskbar",
+        "width": 1920,
+        "height": 170,
+        "transparent": true,
+        "decorations": false,
+        "shadow": false,
+        "resizable": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "focus": false,
+        "visible": false,
+        "backgroundColor": "#00000000",
+        "additionalBrowserArgs": "--force-device-scale-factor=1 --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection"
       }
     ],
     "security": {

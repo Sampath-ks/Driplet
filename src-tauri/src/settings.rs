@@ -46,6 +46,8 @@ pub struct Settings {
     pub clipboard_history_limit: usize,
     pub game_strip_enabled: bool,
     pub launch_at_login: bool,
+    /// Show the glass dock along the bottom edge.
+    pub taskbar_mode: bool,
 }
 
 impl Default for Settings {
@@ -64,6 +66,7 @@ impl Default for Settings {
             clipboard_history_limit: 200,
             game_strip_enabled: true,
             launch_at_login: false,
+            taskbar_mode: false,
         }
     }
 }

@@ -1,0 +1,54 @@
+// Right side of the bar: now playing, tray, language, status, clock, bell.
+
+import { ipc } from "@/lib/ipc";
+import { useNow } from "@/lib/useNow";
+import { useLive } from "@/state/live";
+
+const ICON_PROPS = { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+
+export function TrayArea() {
+  const media = useLive((s) => s.media);
+  const now = useNow(1000);
+  const date = new Date(now);
+  const [lang, region] = (navigator.language || "en-US").split("-");
+
+  return (
+    <>
+      <div className="tray-media">
+        {media?.artwork ? <img src={media.artwork} alt="" /> : <span className="tray-media-empty">♪</span>}
+        <button
+          className="tray-btn"
+          aria-label={media?.playing ? "Pause" : "Play"}
+          onClick={() => ipc.media.control("toggle-play").catch(() => {})}
+        >
+          {media?.playing ? "❚❚" : "▶"}
+        </button>
+      </div>
+
+      <button className="tray-btn" aria-label="Show hidden icons">
+        <svg {...ICON_PROPS}><path d="m6 15 6-6 6 6" /></svg>
+      </button>
+
+      <div className="tray-lang">
+        <span>{lang.toUpperCase()}</span>
+        <small>{(region ?? "").toUpperCase()}</small>
+      </div>
+
+      {/* TODO(quick-settings): live Wi-Fi / volume / battery state. */}
+      <div className="tray-status">
+        <svg {...ICON_PROPS}><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0" /><circle cx="12" cy="19.5" r="0.6" fill="currentColor" /></svg>
+        <svg {...ICON_PROPS}><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16.5 8.5a5 5 0 0 1 0 7" /></svg>
+        <svg {...ICON_PROPS}><rect x="3" y="7" width="16" height="10" rx="2" /><path d="M22 11v2" /><path d="m11 9-2 3h3l-2 3" /></svg>
+      </div>
+
+      <div className="tray-clock tabular">
+        <span>{date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>
+        <small>{date.toLocaleDateString("en-GB").replaceAll("/", "-")}</small>
+      </div>
+
+      <button className="tray-btn" aria-label="Notifications">
+        <svg {...ICON_PROPS}><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>
+      </button>
+    </>
+  );
+}

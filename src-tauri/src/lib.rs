@@ -1,6 +1,7 @@
 //! Driplet: a Dynamic Island for Windows.
 //!
 //! - `island`   the host window, liquid-glass backdrop and hover tracking
+//! - `taskbar`  the optional glass dock along the bottom edge
 //! - `features` one module per island feature (services + commands)
 //! - `settings` persisted user settings
 
@@ -8,11 +9,12 @@ mod com;
 mod features;
 mod island;
 mod settings;
+mod taskbar;
 
 use std::sync::Mutex;
 
 use tauri::{
-    menu::{Menu, MenuItem},
+    menu::{CheckMenuItem, Menu, MenuItem},
     tray::TrayIconBuilder,
     AppHandle, DragDropEvent, Emitter, Manager, State, WindowEvent,
 };
@@ -41,16 +43,37 @@ fn mic_shortcut() -> Shortcut {
     Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyM)
 }
 
-fn build_tray(app: &AppHandle) -> tauri::Result<()> {
+/// Flips taskbar mode, persists it and tells every window.
+fn toggle_taskbar(app: &AppHandle) -> bool {
+    let state = app.state::<AppSettings>();
+    let settings = {
+        let mut current = state.0.lock().unwrap();
+        current.taskbar_mode = !current.taskbar_mode;
+        current.clone()
+    };
+    if let Err(error) = settings::save(&settings) {
+        log::warn!("could not save settings: {error}");
+    }
+    let _ = taskbar::taskbar_set_enabled(app.clone(), settings.taskbar_mode);
+    let _ = app.emit("settings://changed", &settings);
+    settings.taskbar_mode
+}
+
+fn build_tray(app: &AppHandle, taskbar_mode: bool) -> tauri::Result<()> {
+    let taskbar_item =
+        CheckMenuItem::with_id(app, "taskbar", "Taskbar mode", true, taskbar_mode, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Driplet", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&quit])?;
+    let menu = Menu::with_items(app, &[&taskbar_item, &quit])?;
     let mut tray = TrayIconBuilder::new()
         .tooltip("Driplet")
         .menu(&menu)
-        .on_menu_event(|app, event| {
-            if event.id().as_ref() == "quit" {
-                app.exit(0);
+        .on_menu_event(move |app, event| match event.id().as_ref() {
+            "taskbar" => {
+                let on = toggle_taskbar(app);
+                let _ = taskbar_item.set_checked(on);
             }
+            "quit" => app.exit(0),
+            _ => {}
         });
     if let Some(icon) = app.default_window_icon() {
         tray = tray.icon(icon.clone());
@@ -83,7 +106,8 @@ pub fn run() {
             let handle = app.handle().clone();
 
             island::setup(&handle, &settings)?;
-            build_tray(&handle)?;
+            taskbar::setup(&handle, settings.taskbar_mode)?;
+            build_tray(&handle, settings.taskbar_mode)?;
 
             if let Err(error) = handle.global_shortcut().register(mic_shortcut()) {
                 log::warn!("mic hotkey unavailable (taken by another app?): {error}");
@@ -113,6 +137,12 @@ pub fn run() {
             island::island_set_rect,
             island::island_reposition,
             island::island_set_glass,
+            taskbar::taskbar_info,
+            taskbar::taskbar_set_shape,
+            taskbar::taskbar_set_hit_rect,
+            taskbar::taskbar_set_enabled,
+            taskbar::apps::taskbar_apps,
+            taskbar::apps::taskbar_activate,
             media::media_control,
             media::media_seek,
             audio::audio_get_volume,
