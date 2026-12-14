@@ -61,6 +61,15 @@ export function Taskbar() {
       .catch(console.error);
   }, [taskbarMode]);
 
+  // The glass surface is created asynchronously after enabling; take its
+  // state from the event rather than the info call that may have raced it.
+  useEffect(() => {
+    const unlisten = listen<boolean>("taskbar://glass", (e) => setGlass(e.payload));
+    return () => {
+      unlisten.then((f) => f());
+    };
+  }, []);
+
   // Rise again every time taskbar mode is switched on.
   useEffect(() => {
     if (taskbarMode) replayEntrance();

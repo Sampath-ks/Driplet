@@ -35,6 +35,7 @@ impl IslandGlass {
                 corner_radius_px: rect.radius,
                 shape: GlassShape::Rounded,
                 surface_anchor: SurfaceAnchor::HostBounds,
+                exclude_from_capture: !super::window::capture_debug(),
                 ..Default::default()
             },
         )?;

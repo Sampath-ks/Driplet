@@ -42,6 +42,7 @@ export function useDockPhysics(appCount: number, canvasWidth: number, onFrame?: 
   const raf = useRef(0);
   const last = useRef(0);
   const onFrameRef = useRef(onFrame);
+  const wakeRef = useRef<() => void>(() => {});
   onFrameRef.current = onFrame;
 
   const compute = useCallback((): BarFrame => {
@@ -85,15 +86,32 @@ export function useDockPhysics(appCount: number, canvasWidth: number, onFrame?: 
         raf.current = 0;
         last.current = 0;
       } else {
-        raf.current = requestAnimationFrame(tick);
+        raf.current = 0;
+        wakeRef.current();
       }
     },
     [compute],
   );
 
+  // requestAnimationFrame can be paused for a transparent overlay that
+  // Chromium believes is occluded. A timer fallback keeps the springs
+  // moving; whichever fires first runs the frame.
   const wake = useCallback(() => {
-    if (!raf.current) raf.current = requestAnimationFrame(tick);
+    if (raf.current) return;
+    let fired = false;
+    const run = (now: number) => {
+      if (fired) return;
+      fired = true;
+      clearTimeout(timer);
+      tick(now);
+    };
+    raf.current = requestAnimationFrame(run);
+    const timer = window.setTimeout(() => {
+      cancelAnimationFrame(raf.current);
+      run(performance.now());
+    }, 34);
   }, [tick]);
+  wakeRef.current = wake;
 
   // Entrance on mount.
   useEffect(() => {

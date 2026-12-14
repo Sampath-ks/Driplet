@@ -39,6 +39,13 @@ pub fn position(window: &WebviewWindow, placement: Placement) -> tauri::Result<(
     Ok((x, y))
 }
 
+/// `DRIPLET_CAPTURE_DEBUG=1` leaves overlays visible to screenshots so the UI
+/// can be inspected. The glass then refracts its own UI, which is fine for
+/// a look but not for real use.
+pub fn capture_debug() -> bool {
+    std::env::var_os("DRIPLET_CAPTURE_DEBUG").is_some_and(|v| v == "1")
+}
+
 /// Native styles the glass crate needs on its host:
 /// - `WS_EX_LAYERED` so the transparent webview composes over the glass;
 /// - excluded from capture so the Global feed never refracts the island's
@@ -51,6 +58,9 @@ pub fn apply_host_styles(hwnd: isize) -> windows::core::Result<()> {
         let wanted = ex | WS_EX_LAYERED.0 as isize | WS_EX_TOOLWINDOW.0 as isize;
         if wanted != ex {
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, wanted);
+        }
+        if capture_debug() {
+            return Ok(());
         }
         SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)
     }

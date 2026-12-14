@@ -6,13 +6,19 @@
 //! animation frame and pushes through `taskbar_set_shape`.
 
 pub mod apps;
+mod shell;
 
 use std::sync::{atomic::AtomicBool, Arc, Mutex};
 
 use liquid_glass::{GlassConfig, GlassSurface};
-use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow};
 
-use crate::island::{geometry::IslandRect, hover, window::apply_host_styles, IslandShared};
+use crate::island::{
+    geometry::IslandRect,
+    hover,
+    window::{apply_host_styles, capture_debug},
+    IslandShared,
+};
 
 
 pub const WINDOW_LABEL: &str = "taskbar";
@@ -24,6 +30,10 @@ pub const CANVAS_HEIGHT: u32 = 170;
 pub struct Taskbar {
     shared: Arc<IslandShared>,
     glass: Mutex<Option<GlassSurface>>,
+    /// The last silhouette the frontend sent. Applied the moment a glass
+    /// surface is created, so a new surface never shows its default
+    /// full-canvas rectangle while it waits for the next animation frame.
+    shape: Mutex<Option<(Vec<[f32; 6]>, f32)>>,
     hwnd: isize,
     window: WebviewWindow,
 }
@@ -62,6 +72,7 @@ pub fn setup(app: &AppHandle, enabled: bool) -> anyhow::Result<()> {
     let taskbar = Taskbar {
         shared,
         glass: Mutex::new(None),
+        shape: Mutex::new(None),
         hwnd,
         window: window.clone(),
     };
@@ -74,15 +85,28 @@ pub fn setup(app: &AppHandle, enabled: bool) -> anyhow::Result<()> {
 
 impl Taskbar {
     fn show(&self) -> anyhow::Result<()> {
+        shell::set_windows_taskbar_visible(false);
         self.window.show()?;
         let mut glass = self.glass.lock().unwrap();
-        if glass.is_none() {
+        // `DRIPLET_TASKBAR_GLASS=0` runs the taskbar with the solid fill.
+        let glass_allowed = std::env::var_os("DRIPLET_TASKBAR_GLASS").map_or(true, |v| v != "0");
+        if glass.is_none() && glass_allowed {
             liquid_glass::install_activation_subclass(self.hwnd).map_err(anyhow::Error::msg)?;
-            match GlassSurface::create(self.hwnd, GlassConfig::default()) {
-                Ok(surface) => *glass = Some(surface),
+            let config = GlassConfig {
+                exclude_from_capture: !capture_debug(),
+                ..Default::default()
+            };
+            match GlassSurface::create(self.hwnd, config) {
+                Ok(mut surface) => {
+                    if let Some((balls, tension)) = self.shape.lock().unwrap().as_ref() {
+                        let _ = surface.set_metaballs_px(balls, *tension);
+                    }
+                    *glass = Some(surface);
+                }
                 Err(error) => log::warn!("taskbar glass unavailable: {error}"),
             }
         }
+        let _ = self.window.emit("taskbar://glass", glass.is_some());
         Ok(())
     }
 
@@ -90,6 +114,7 @@ impl Taskbar {
         *self.glass.lock().unwrap() = None;
         *self.shared.rect.lock().unwrap() = IslandRect::default();
         self.window.hide()?;
+        shell::set_windows_taskbar_visible(true);
         Ok(())
     }
 }
@@ -122,10 +147,12 @@ pub fn taskbar_set_shape(
     balls: Vec<[f32; 6]>,
     tension: f32,
 ) -> Result<(), String> {
-    match taskbar.glass.lock().unwrap().as_mut() {
+    let result = match taskbar.glass.lock().unwrap().as_mut() {
         Some(surface) => surface.set_metaballs_px(&balls, tension),
         None => Ok(()),
-    }
+    };
+    *taskbar.shape.lock().unwrap() = Some((balls, tension));
+    result
 }
 
 /// The area that turns click-through off (the bar, plus headroom for the
@@ -148,4 +175,9 @@ pub fn taskbar_set_enabled(app: AppHandle, enabled: bool) -> Result<(), String> 
         }
     })
     .map_err(|e| e.to_string())
+}
+
+/// Brings the Windows taskbar back. Call on exit.
+pub fn restore_windows_taskbar() {
+    shell::set_windows_taskbar_visible(true);
 }

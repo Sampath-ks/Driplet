@@ -38,6 +38,12 @@ fn settings_set(app: AppHandle, state: State<'_, AppSettings>, settings: Setting
     Ok(())
 }
 
+/// Frontend errors and debug lines, printed to the dev console.
+#[tauri::command]
+fn debug_log(window: tauri::WebviewWindow, message: String) {
+    eprintln!("[{}] {message}", window.label());
+}
+
 fn mic_shortcut() -> Shortcut {
     // TODO(settings): parse `Settings::mic_mute_hotkey` instead.
     Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyM)
@@ -132,6 +138,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             settings_get,
             settings_set,
+            debug_log,
             features::features_catalog,
             island::island_info,
             island::island_set_rect,
@@ -163,6 +170,12 @@ pub fn run() {
             reminders::reminders_done,
             reminders::reminders_delete,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Driplet");
+        .build(tauri::generate_context!())
+        .expect("error while building Driplet")
+        .run(|_app, event| {
+            // Never leave the user without a Windows taskbar.
+            if let tauri::RunEvent::Exit = event {
+                taskbar::restore_windows_taskbar();
+            }
+        });
 }
