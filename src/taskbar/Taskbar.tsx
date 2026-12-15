@@ -45,7 +45,7 @@ export function Taskbar() {
 
   const pushShape = useCallback((f: BarFrame) => {
     const { balls, tension } = metaballs(f);
-    ipc.taskbar.setShape(balls, tension).catch(() => {});
+    ipc.taskbar.setShape(balls, tension).catch((e) => console.warn("taskbar shape rejected", e));
   }, []);
 
   const { frame, setPointer, replayEntrance } = useDockPhysics(items.length, canvasWidth, pushShape);
@@ -69,6 +69,14 @@ export function Taskbar() {
       unlisten.then((f) => f());
     };
   }, []);
+
+  // A glass surface that appears after the springs came to rest would never
+  // get a silhouette from the animation loop: send the current one now.
+  useEffect(() => {
+    if (glass) pushShape(frame);
+    // Only on the glass turning on; the loop sends every later frame.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [glass, pushShape]);
 
   // Rise again every time taskbar mode is switched on.
   useEffect(() => {

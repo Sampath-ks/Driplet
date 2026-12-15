@@ -25,6 +25,7 @@ export const BUMP_HEIGHT = 18; // how far it rises above the bar at full hover
 export const BUMP_HALF_WIDTH = 120; // ellipse x-extent
 const BUMP_SINK = 15; // how deep it hides inside the bar when "off"
 const BUMP_BOTTOM_INSET = 8; // keep the ellipse off the bar's bottom edge
+const BUMP_END_MARGIN = 4; // keep the ellipse this far inside the bar's ends
 const METABALL_TENSION = 10;
 
 export interface BarFrame {
@@ -82,8 +83,12 @@ export function metaballs(f: BarFrame): { balls: Ball[]; tension: number } {
     // sink keeps the visible rise close to bumpHeight until the very end.
     const rise = f.bumpHeight - BUMP_SINK * (1 - f.bumpHeight / BUMP_HEIGHT) ** 2;
     const halfH = (BAR_HEIGHT - BUMP_BOTTOM_INSET + rise) / 2;
-    const cx = Math.min(Math.max(f.bumpX, x0 + r + 40), x1 - r - 40);
-    balls.push([cx, bottom - BUMP_BOTTOM_INSET - halfH, BUMP_HALF_WIDTH, halfH, 1, 2]);
+    // Near an end the ellipse narrows to fit inside the bar, so the end
+    // itself lifts (like the reference) instead of the wave bulging out
+    // sideways past the cap.
+    const cx = Math.min(Math.max(f.bumpX, x0 + r), x1 - r);
+    const halfW = Math.min(BUMP_HALF_WIDTH, cx - x0 - BUMP_END_MARGIN, x1 - BUMP_END_MARGIN - cx);
+    balls.push([cx, bottom - BUMP_BOTTOM_INSET - halfH, halfW, halfH, 1, 2]);
   }
   return { balls, tension: METABALL_TENSION };
 }

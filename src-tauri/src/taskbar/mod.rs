@@ -93,10 +93,8 @@ impl Taskbar {
         shell::set_windows_taskbar_visible(false);
         self.window.show()?;
         let mut glass = self.glass.lock().unwrap();
-        // The glass bar is opt-in (`DRIPLET_TASKBAR_GLASS=1`) until its
-        // metaball silhouette is verified on screen; the solid fill is the
-        // default.
-        let glass_allowed = std::env::var_os("DRIPLET_TASKBAR_GLASS").is_some_and(|v| v == "1");
+        // `DRIPLET_TASKBAR_GLASS=0` falls back to the solid fill.
+        let glass_allowed = std::env::var_os("DRIPLET_TASKBAR_GLASS").map_or(true, |v| v != "0");
         if glass.is_none() && glass_allowed {
             liquid_glass::install_activation_subclass(self.hwnd).map_err(anyhow::Error::msg)?;
             // Always excluded from capture: the Global backdrop is a screen
@@ -108,8 +106,16 @@ impl Taskbar {
             };
             match GlassSurface::create(self.hwnd, config) {
                 Ok(mut surface) => {
-                    if let Some((balls, tension)) = self.shape.lock().unwrap().as_ref() {
-                        let _ = surface.set_metaballs_px(balls, *tension);
+                    // A new surface draws its default shape (a rectangle
+                    // over the whole canvas) until it gets a silhouette.
+                    // Give it the last one at once, or an invisible
+                    // off-canvas dot until the frontend sends the bar.
+                    let result = match self.shape.lock().unwrap().as_ref() {
+                        Some((balls, tension)) => surface.set_metaballs_px(balls, *tension),
+                        None => surface.set_metaballs_px(&[[-1000.0, -1000.0, 1.0, 1.0, 1.0, 2.0]], 1.0),
+                    };
+                    if let Err(error) = result {
+                        log::warn!("taskbar glass shape rejected: {error}");
                     }
                     *glass = Some(surface);
                 }
