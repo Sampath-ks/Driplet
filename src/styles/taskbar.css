@@ -59,6 +59,16 @@
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
 }
 
+.app-icon-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  /* The shell renders at 64 px; keep downscaling smooth while magnified. */
+  image-rendering: auto;
+  pointer-events: none;
+  user-select: none;
+}
+
 .run-dot {
   position: absolute;
   bottom: 3px;

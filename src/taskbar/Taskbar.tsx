@@ -40,7 +40,7 @@ export function Taskbar() {
 
   const items: DockItem[] = [
     { key: "start", label: "Start", kind: "start" },
-    ...apps.map((app) => ({ key: app.exe, label: app.name, kind: "app" as const, app })),
+    ...apps.map((app) => ({ key: app.id, label: app.name, kind: "app" as const, app })),
   ];
 
   const pushShape = useCallback((f: BarFrame) => {
@@ -157,7 +157,7 @@ export function Taskbar() {
               className="dock-icon"
               style={{ width: ICON, height: ICON, transform: `scale(${frame.scales[i]})` }}
             >
-              {item.kind === "start" ? <StartGlyph /> : <AppIcon name={item.label} />}
+              {item.kind === "start" ? <StartGlyph /> : <AppIcon name={item.label} icon={item.app?.icon ?? null} />}
             </span>
             {item.kind === "app" && <span className="run-dot" />}
           </button>

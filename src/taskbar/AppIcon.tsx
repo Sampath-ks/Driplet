@@ -1,5 +1,5 @@
-// Icons for dock slots. Real app icons come later (see taskbar/apps.rs);
-// until then each app gets a letter tile in a colour derived from its name.
+// Icons for dock slots: the app's own icon from the shell (see
+// taskbar/icons.rs), or a letter tile when Windows has none for it.
 
 const PALETTE = ["#ff9f0a", "#30d158", "#0a84ff", "#bf5af2", "#ff375f", "#64d2ff", "#ffd60a", "#ac8e68"];
 
@@ -9,7 +9,10 @@ function hash(text: string): number {
   return Math.abs(h);
 }
 
-export function AppIcon({ name }: { name: string }) {
+export function AppIcon({ name, icon }: { name: string; icon: string | null }) {
+  if (icon) {
+    return <img className="app-icon-img" src={icon} alt="" draggable={false} />;
+  }
   const color = PALETTE[hash(name.toLowerCase()) % PALETTE.length];
   return (
     <span className="letter-tile" style={{ background: color }}>

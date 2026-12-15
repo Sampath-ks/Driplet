@@ -104,8 +104,12 @@ export interface TaskbarInfo {
 }
 
 export interface AppGroup {
+  /** AppUserModelID when the window has one, else the exe path. */
+  id: string;
   exe: string;
   name: string;
+  /** PNG data URL from the shell, when available. */
+  icon: string | null;
   title: string;
   windows: number[];
 }

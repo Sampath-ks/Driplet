@@ -1,8 +1,8 @@
 // Springs behind the taskbar's motion, in one animation loop:
 //   entrance  the bar rises from below the screen edge with a small overshoot
 //   magnify   how strongly icons swell around the pointer (0 … 1)
-//   bump      the liquid hill on the top edge: follows the pointer with a
-//             lag, and melts away slowly after the pointer leaves the apps
+//   bump      the liquid hill on the top edge: follows the pointer anywhere
+//             along the bar with a lag, and melts away slowly after it leaves
 // The loop sleeps when every spring is at rest.
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -132,7 +132,9 @@ export function useDockPhysics(appCount: number, canvasWidth: number, onFrame?: 
       pointer.current.inApps = x !== null && inApps;
       s.magnify.target = pointer.current.inApps ? 1 : 0;
       s.bumpX.target = pointer.current.x;
-      s.bumpH.target = pointer.current.inApps ? BUMP_HEIGHT : 0;
+      // The wave follows the pointer along the whole bar (tray and clock
+      // included, like the reference); only the app icons magnify.
+      s.bumpH.target = x !== null ? BUMP_HEIGHT : 0;
       wake();
     },
     [wake],

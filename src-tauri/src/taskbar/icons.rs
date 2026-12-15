@@ -26,16 +26,16 @@ use windows::{
             BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HBITMAP,
         },
         Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW},
-        System::Com::CoTaskMemFree,
+        System::Com::{CoTaskMemFree, StructuredStorage::PropVariantToStringAlloc},
         UI::Shell::{
             IShellItem, IShellItemImageFactory,
-            PropertiesSystem::{IPropertyStore, PropVariantToStringAlloc, SHGetPropertyStoreForWindow, PROPERTYKEY},
+            PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow, PROPERTYKEY},
             SHCreateItemFromParsingName, SIGDN_NORMALDISPLAY, SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY,
         },
     },
 };
 
-/// Rendered icon edge in px: the 30 px glyph magnified ×1.62 is ~49 px.
+/// Rendered icon edge in px: the 30 px glyph magnified Ã—1.62 is ~49 px.
 const ICON_PX: i32 = 64;
 
 /// `PKEY_AppUserModel_ID`.

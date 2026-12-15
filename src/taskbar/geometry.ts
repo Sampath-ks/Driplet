@@ -96,10 +96,21 @@ export function svgPath(f: BarFrame): string {
   const x0 = f.x;
   const x1 = f.x + f.width;
   const sigma = BUMP_HALF_WIDTH * 0.55;
-  const edge = (x: number) => top - f.bumpHeight * Math.exp(-(((x - f.bumpX) / sigma) ** 2));
+  const lift = (x: number) => f.bumpHeight * Math.exp(-(((x - f.bumpX) / sigma) ** 2));
 
-  let d = `M ${x0 + r} ${bottom} A ${r} ${r} 0 0 1 ${x0 + r} ${top}`;
-  for (let x = x0 + r; x <= x1 - r; x += 6) d += ` L ${x.toFixed(1)} ${edge(x).toFixed(2)}`;
-  d += ` L ${x1 - r} ${top} A ${r} ${r} 0 0 1 ${x1 - r} ${bottom} Z`;
+  // When the wave reaches an end of the bar, that end grows taller with it:
+  // its upper corner becomes a quarter ellipse r wide and r + lift tall, so
+  // the end stays round instead of the wave meeting a vertical wall.
+  const liftL = lift(x0 + r);
+  const liftR = lift(x1 - r);
+  const n = (v: number) => v.toFixed(2);
+
+  let d = `M ${n(x0 + r)} ${n(bottom)}`;
+  d += ` A ${r} ${r} 0 0 1 ${n(x0)} ${n(bottom - r)}`;
+  d += ` A ${r} ${n(r + liftL)} 0 0 1 ${n(x0 + r)} ${n(top - liftL)}`;
+  for (let x = x0 + r + 4; x < x1 - r; x += 4) d += ` L ${n(x)} ${n(top - lift(x))}`;
+  d += ` L ${n(x1 - r)} ${n(top - liftR)}`;
+  d += ` A ${r} ${n(r + liftR)} 0 0 1 ${n(x1)} ${n(bottom - r)}`;
+  d += ` A ${r} ${r} 0 0 1 ${n(x1 - r)} ${n(bottom)} Z`;
   return d;
 }
