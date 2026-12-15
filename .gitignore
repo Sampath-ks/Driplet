@@ -14,3 +14,7 @@ src-tauri/gen/schemas/
 .DS_Store
 Thumbs.db
 *.log
+
+# Screen recordings used as references (too large for GitHub)
+sample/*.mkv
+!sample/taskbar_sample.mkv
