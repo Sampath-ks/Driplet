@@ -6,6 +6,7 @@
 //! animation frame and pushes through `taskbar_set_shape`.
 
 pub mod apps;
+mod icons;
 mod shell;
 
 use std::sync::{atomic::AtomicBool, Arc, Mutex};
@@ -16,7 +17,7 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, 
 use crate::island::{
     geometry::IslandRect,
     hover,
-    window::{apply_host_styles, capture_debug},
+    window::apply_host_styles,
     IslandShared,
 };
 
@@ -78,6 +79,10 @@ pub fn setup(app: &AppHandle, enabled: bool) -> anyhow::Result<()> {
     };
     if enabled {
         taskbar.show()?;
+    } else {
+        // A previous run that was killed while taskbar mode was on left the
+        // Windows taskbar hidden; bring it back.
+        shell::set_windows_taskbar_visible(true);
     }
     app.manage(taskbar);
     Ok(())
@@ -88,12 +93,17 @@ impl Taskbar {
         shell::set_windows_taskbar_visible(false);
         self.window.show()?;
         let mut glass = self.glass.lock().unwrap();
-        // `DRIPLET_TASKBAR_GLASS=0` runs the taskbar with the solid fill.
-        let glass_allowed = std::env::var_os("DRIPLET_TASKBAR_GLASS").map_or(true, |v| v != "0");
+        // The glass bar is opt-in (`DRIPLET_TASKBAR_GLASS=1`) until its
+        // metaball silhouette is verified on screen; the solid fill is the
+        // default.
+        let glass_allowed = std::env::var_os("DRIPLET_TASKBAR_GLASS").is_some_and(|v| v == "1");
         if glass.is_none() && glass_allowed {
             liquid_glass::install_activation_subclass(self.hwnd).map_err(anyhow::Error::msg)?;
+            // Always excluded from capture: the Global backdrop is a screen
+            // capture, so a capturable surface refracts its own output frame
+            // after frame and collapses into an opaque tinted blob.
             let config = GlassConfig {
-                exclude_from_capture: !capture_debug(),
+                exclude_from_capture: true,
                 ..Default::default()
             };
             match GlassSurface::create(self.hwnd, config) {

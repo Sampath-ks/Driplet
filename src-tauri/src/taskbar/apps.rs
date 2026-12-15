@@ -23,22 +23,26 @@ use windows::{
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppGroup {
-    /// Full exe path; the group key.
+    /// Group key: the AppUserModelID when the window has one, else the exe.
+    pub id: String,
+    /// Full exe path.
     pub exe: String,
-    /// File name without extension, e.g. "chrome".
+    /// Friendly name ("Google Chrome"), falling back to the file stem.
     pub name: String,
+    /// PNG data URL of the app's icon, when the shell provides one.
+    pub icon: Option<String>,
     /// Title of the most recent window.
     pub title: String,
     /// Window handles, most recent first.
     pub windows: Vec<isize>,
-    // TODO(taskbar): icons (SHGetFileInfo / IShellItemImageFactory -> PNG)
-    // and pinned apps; the UI shows letter tiles until then.
+    // TODO(taskbar): pinned apps.
 }
 
 struct RawWindow {
     hwnd: HWND,
     title: String,
     exe: String,
+    app_id: Option<String>,
 }
 
 /// Visible, uncloaked, unowned, non-tool windows with a title: the same
@@ -85,6 +89,7 @@ unsafe extern "system" fn collect(hwnd: HWND, lparam: LPARAM) -> BOOL {
                 hwnd,
                 title: String::from_utf16_lossy(&buf[..len.max(0) as usize]),
                 exe,
+                app_id: super::icons::app_id_of(hwnd),
             });
         }
     }
@@ -106,13 +111,19 @@ pub fn taskbar_apps() -> Vec<AppGroup> {
         if own.as_deref() == Some(w.exe.as_str()) {
             continue;
         }
-        let group = groups.entry(w.exe.clone()).or_insert_with(|| {
-            order.push(w.exe.clone());
+        let id = w.app_id.clone().unwrap_or_else(|| w.exe.clone());
+        let group = groups.entry(id.clone()).or_insert_with(|| {
+            order.push(id.clone());
+            let identity = super::icons::identity(w.app_id.as_deref(), &w.exe);
             AppGroup {
-                name: std::path::Path::new(&w.exe)
-                    .file_stem()
-                    .map(|s| s.to_string_lossy().into_owned())
-                    .unwrap_or_default(),
+                id,
+                name: identity.name.unwrap_or_else(|| {
+                    std::path::Path::new(&w.exe)
+                        .file_stem()
+                        .map(|s| s.to_string_lossy().into_owned())
+                        .unwrap_or_default()
+                }),
+                icon: identity.icon,
                 exe: w.exe.clone(),
                 title: w.title.clone(),
                 windows: Vec::new(),
@@ -120,7 +131,7 @@ pub fn taskbar_apps() -> Vec<AppGroup> {
         });
         group.windows.push(w.hwnd.0 as isize);
     }
-    order.into_iter().filter_map(|exe| groups.remove(&exe)).collect()
+    order.into_iter().filter_map(|id| groups.remove(&id)).collect()
 }
 
 /// Brings a window to the front, restoring it if minimized.

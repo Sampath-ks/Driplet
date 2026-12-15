@@ -35,7 +35,10 @@ impl IslandGlass {
                 corner_radius_px: rect.radius,
                 shape: GlassShape::Rounded,
                 surface_anchor: SurfaceAnchor::HostBounds,
-                exclude_from_capture: !super::window::capture_debug(),
+                // Never capturable: the Global backdrop is a screen capture,
+                // so a capturable surface refracts its own previous frame
+                // and collapses into an opaque dark blob.
+                exclude_from_capture: true,
                 ..Default::default()
             },
         )?;
