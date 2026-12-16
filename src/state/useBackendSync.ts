@@ -25,6 +25,7 @@ export function useBackendSync() {
     ipc.settings.get().then((settings) => set({ settings })).catch(console.error);
     ipc.features().then((features) => set({ features })).catch(console.error);
     ipc.island.info().then((info) => set({ glass: info.glass })).catch(console.error);
+    ipc.island.desktop().then((desktop) => set({ desktop })).catch(console.error);
     ipc.audio.getVolume().then((volume) => set({ volume })).catch(console.error);
     ipc.audio.getMicMuted().then((micMuted) => set({ micMuted })).catch(console.error);
     ipc.clipboard.list().then((clipboard) => set({ clipboard })).catch(console.error);
@@ -57,6 +58,7 @@ export function useBackendSync() {
     });
     on<Stats>("stats://update", (stats) => set({ stats }));
     on<boolean>("game://fullscreen", (fullscreen) => set({ fullscreen }));
+    on<boolean>("island://desktop", (desktop) => set({ desktop }));
     on<ClipItem[]>("clipboard://update", (clipboard) => set({ clipboard }));
     on<ShelfItem[]>("shelf://update", (shelf) => {
       set({ shelf });

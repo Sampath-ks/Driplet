@@ -1,7 +1,8 @@
 // The island's mode machine:
 //   hover (after the open delay)  -> expanded
 //   alert while not expanded      -> peek for a few seconds
-//   pointer leaves (after grace)  -> compact
+//   pointer leaves (after grace)  -> compact on the desktop,
+//                                    line while an app is in front
 
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
@@ -16,6 +17,7 @@ export function useIslandMode(): IslandMode {
   const [open, setOpen] = useState(false);
   const alert = useLive((s) => s.alert);
   const clearAlert = useLive((s) => s.clearAlert);
+  const desktop = useLive((s) => s.desktop);
   const delay = useLive((s) => s.settings?.hoverOpenDelayMs ?? 120);
   const timer = useRef<number | undefined>(undefined);
 
@@ -44,5 +46,7 @@ export function useIslandMode(): IslandMode {
 
   if (open) return "expanded";
   if (alert) return "peek";
-  return "compact";
+  // With an app in front the idle island shrinks to a thin line; hovering
+  // it still opens the full island above.
+  return desktop ? "compact" : "line";
 }

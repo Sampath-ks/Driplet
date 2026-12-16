@@ -1823,7 +1823,6 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 [[package]]
 name = "liquid-glass"
 version = "0.1.0"
-source = "git+https://github.com/alphamerics/liquid-glass?rev=50ee08e5e80d41a89f87991e538207fa7d277258#50ee08e5e80d41a89f87991e538207fa7d277258"
 dependencies = [
  "serde",
  "serde_json",

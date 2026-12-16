@@ -4,9 +4,19 @@
 //   bump      the liquid hill on the top edge: follows the pointer anywhere
 //             along the bar with a lag, and melts away slowly after it leaves
 // The loop sleeps when every spring is at rest.
+//
+// Deformation lifecycle (hover state is kept apart from animation activity):
+//   IDLE      pointer off the glass, every spring at rest on the capsule
+//   HOVERING  pointer on the glass: wave and magnification follow it
+//   SETTLING  pointer gone: all pointer forces drop to zero AT ONCE, the
+//             loop keeps running until displacement and velocity are both
+//             below threshold, then snaps exactly onto the capsule → IDLE
+// Re-entering while SETTLING resumes from the springs' current state (no
+// reset, no jump). The loop is independent of the backdrop capture: frames
+// come from rAF with a timer fallback, never from capture callbacks.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { atRest, period, spring, step, type Spring } from "@/lib/spring";
+import { atRest, period, settle, spring, step, type Spring } from "@/lib/spring";
 import {
   BUMP_HEIGHT,
   ICON,
@@ -31,6 +41,8 @@ interface Pointer {
   inApps: boolean;
 }
 
+export type DockPhase = "idle" | "hovering" | "settling";
+
 export function useDockPhysics(appCount: number, canvasWidth: number, onFrame?: (f: BarFrame) => void) {
   const springs = useRef({
     entrance: spring(ENTRANCE_FROM),
@@ -39,6 +51,7 @@ export function useDockPhysics(appCount: number, canvasWidth: number, onFrame?: 
     bumpH: spring(0),
   });
   const pointer = useRef<Pointer>({ x: canvasWidth / 2, inApps: false });
+  const phase = useRef<DockPhase>("idle");
   const raf = useRef(0);
   const last = useRef(0);
   const onFrameRef = useRef(onFrame);
@@ -77,11 +90,18 @@ export function useDockPhysics(appCount: number, canvasWidth: number, onFrame?: 
       const bumpSpring = rising ? BUMP_RISE : BUMP_MELT;
       step(s.bumpH, dt, bumpSpring.omega, bumpSpring.zeta);
 
+      const resting = Object.values(s).every((sp: Spring) => atRest(sp, 0.02));
+      // Off the glass and settled: land exactly on the capsule so no
+      // sub-pixel residue of the wave can linger.
+      if (resting && phase.current !== "hovering") {
+        Object.values(s).forEach(settle);
+        phase.current = "idle";
+      }
+
       const f = compute();
       setFrame(f);
       onFrameRef.current?.(f);
 
-      const resting = Object.values(s).every((sp: Spring) => atRest(sp, 0.02));
       if (resting) {
         raf.current = 0;
         last.current = 0;
@@ -125,19 +145,32 @@ export function useDockPhysics(appCount: number, canvasWidth: number, onFrame?: 
     wake();
   }, [appCount, canvasWidth, wake]);
 
+  /** `x === null`: the pointer left the glass (HOVERING → SETTLING). */
   const setPointer = useCallback(
     (x: number | null, inApps: boolean) => {
       const s = springs.current;
-      if (x !== null) pointer.current.x = x;
-      pointer.current.inApps = x !== null && inApps;
-      s.magnify.target = pointer.current.inApps ? 1 : 0;
-      s.bumpX.target = pointer.current.x;
-      // The wave follows the pointer along the whole bar (tray and clock
-      // included, like the reference); only the app icons magnify.
-      s.bumpH.target = x !== null ? BUMP_HEIGHT : 0;
-      wake();
+      if (x === null) {
+        // Every pointer-driven force goes to zero now; bumpX keeps its
+        // target so the melting wave does not slide while it sinks.
+        if (phase.current === "hovering") phase.current = "settling";
+        pointer.current.inApps = false;
+        s.magnify.target = 0;
+        s.bumpH.target = 0;
+      } else {
+        phase.current = "hovering";
+        pointer.current.x = x;
+        pointer.current.inApps = inApps;
+        s.magnify.target = inApps ? 1 : 0;
+        s.bumpX.target = x;
+        // The wave follows the pointer along the whole bar (tray and clock
+        // included, like the reference); only the app icons magnify.
+        s.bumpH.target = BUMP_HEIGHT;
+      }
+      // Through the ref: setPointer keeps one identity for the hook's life,
+      // so its event subscription never has to be torn down and redone.
+      wakeRef.current();
     },
-    [wake],
+    [],
   );
 
   /** Drops the bar below the edge and rises it again (on enable). */

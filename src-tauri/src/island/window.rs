@@ -5,7 +5,7 @@ use windows::Win32::{
     Foundation::HWND,
     UI::WindowsAndMessaging::{
         GetWindowLongPtrW, SetWindowDisplayAffinity, SetWindowLongPtrW, GWL_EXSTYLE,
-        WDA_EXCLUDEFROMCAPTURE, WS_EX_LAYERED, WS_EX_TOOLWINDOW,
+        WDA_EXCLUDEFROMCAPTURE, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
     },
 };
 
@@ -55,7 +55,9 @@ pub fn apply_host_styles(hwnd: isize) -> windows::core::Result<()> {
     let hwnd = HWND(hwnd as *mut _);
     unsafe {
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-        let wanted = ex | WS_EX_LAYERED.0 as isize | WS_EX_TOOLWINDOW.0 as isize;
+        // NOACTIVATE from the start: the first show must not take focus.
+        let wanted =
+            ex | WS_EX_LAYERED.0 as isize | WS_EX_TOOLWINDOW.0 as isize | WS_EX_NOACTIVATE.0 as isize;
         if wanted != ex {
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, wanted);
         }
@@ -63,5 +65,40 @@ pub fn apply_host_styles(hwnd: isize) -> windows::core::Result<()> {
             return Ok(());
         }
         SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)
+    }
+}
+
+/// Click-through on or off, keeping `WS_EX_LAYERED` set.
+///
+/// Tao's `set_ignore_cursor_events(false)` clears `WS_EX_LAYERED` along with
+/// `WS_EX_TRANSPARENT`, and tao rewrites the extended style on show/hide and
+/// similar calls. A capture-excluded host that is not layered shows up in the
+/// glass backdrop as a black block where its webview content is, so this is
+/// re-asserted on every hover poll (a no-op when nothing changed).
+///
+/// `WS_EX_NOACTIVATE` keeps the overlay from ever stealing keyboard focus
+/// from the user's app (on show, or on a click). `activatable_on_hover`
+/// lifts it while the pointer is on the shape, for hosts with text fields
+/// (the island's panels); the taskbar never takes focus, like the shell's.
+pub fn set_host_input(hwnd: isize, click_through: bool, activatable_on_hover: bool) {
+    let hwnd = HWND(hwnd as *mut _);
+    unsafe {
+        let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        let transparent = WS_EX_TRANSPARENT.0 as isize;
+        let no_activate = WS_EX_NOACTIVATE.0 as isize;
+        let mut wanted = ex | WS_EX_LAYERED.0 as isize;
+        if click_through {
+            wanted |= transparent;
+        } else {
+            wanted &= !transparent;
+        }
+        if click_through || !activatable_on_hover {
+            wanted |= no_activate;
+        } else {
+            wanted &= !no_activate;
+        }
+        if wanted != ex {
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, wanted);
+        }
     }
 }

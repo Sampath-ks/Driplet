@@ -6,6 +6,7 @@ import "./styles/tokens.css";
 import "./styles/global.css";
 import "./styles/island.css";
 import "./styles/taskbar.css";
+import "./styles/glasslab.css";
 
 // Surface frontend errors in the `tauri dev` console.
 const report = (message: string) => invoke("debug_log", { message }).catch(() => {});

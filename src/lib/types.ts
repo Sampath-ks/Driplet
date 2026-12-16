@@ -18,6 +18,12 @@ export interface Settings {
   gameStripEnabled: boolean;
   launchAtLogin: boolean;
   taskbarMode: boolean;
+  glassQuality: GlassQualityChoice;
+  lineWidth: number;
+  lineThickness: number;
+  expandedWidth: number;
+  expandedHeight: number;
+  expandedRadius: number;
 }
 
 export interface IslandRect {
@@ -112,4 +118,40 @@ export interface AppGroup {
   icon: string | null;
   title: string;
   windows: number[];
+}
+
+/** The shared liquid-glass material (`%LOCALAPPDATA%\LiquidGlass\material.json`). */
+export type GlassQuality = "auto" | "high" | "balanced" | "efficiency";
+export interface GlassMaterial {
+  quality: GlassQuality;
+  refractionStrength: number;
+  blurRadius: number;
+  blurSamples: number;
+  tintStrength: number;
+  tintColor: [number, number, number];
+  vibrancy: number;
+  vibrancySaturation: number;
+  edgeBand: number;
+  chromaticOffset: number;
+  chromaticBlend: number;
+  outlineStrength: number;
+  outlineThickness: number;
+  outlineAngle: number;
+  outlineMirror: number;
+  outlineFade: number;
+  borderThickness: number;
+  borderOpacity: number;
+  rimShadow: number;
+  turbulenceStrength: number;
+  turbulenceScale: number;
+  wobble: number;
+}
+
+/** The user's glass quality choice (Auto is resolved against power state). */
+export type GlassQualityChoice = "auto" | "high" | "battery-saver";
+export interface GlassQualityStatus {
+  power: { onCharger: boolean; batterySaver: boolean; batteryPercent: number | null };
+  choice: GlassQualityChoice;
+  /** The engine tier in use. */
+  applied: GlassQuality;
 }

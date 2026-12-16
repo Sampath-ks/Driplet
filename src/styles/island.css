@@ -5,7 +5,9 @@
   overflow: hidden;
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--edge);
-  transition-property: left, top, width, height, border-radius, opacity;
+  /* Geometry is spring-driven per frame (useIslandShape); only the fade
+     for fullscreen apps is a CSS transition. */
+  transition: opacity 200ms ease;
 }
 
 .island[data-hidden="true"] {
@@ -98,25 +100,30 @@
 
 /* ------------------------------------------------------------ expanded */
 
+/* The card is a round capsule (radius ≈ ¼ of its height): tabs run along
+   the top centre and the content is inset from the curved corners, so
+   nothing sits in the clipped corner regions. Content fades in after the
+   glass has begun to grow (the shape morphs; the content only fades). */
 .expanded {
   display: grid;
-  grid-template-columns: 44px 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
   height: 100%;
-  animation: fade-in 220ms ease-out 80ms both;
+  padding: 10px 26px 14px;
+  animation: fade-in 220ms ease-out 120ms both;
 }
 
 .tabs {
   display: flex;
-  flex-direction: column;
+  justify-content: center;
   gap: var(--space-1);
-  padding: var(--space-3) var(--space-1);
-  border-right: 1px solid var(--hairline);
+  padding-bottom: 6px;
 }
 
 .tab {
-  height: 32px;
-  border-radius: var(--radius-sm);
-  font-size: 15px;
+  width: 32px;
+  height: 26px;
+  border-radius: 13px;
+  font-size: 14px;
 }
 .tab:hover { background: var(--fill); }
 .tab[aria-selected="true"] { background: var(--fill-strong); }
@@ -124,8 +131,10 @@
 
 .panel {
   min-width: 0;
-  padding: var(--space-4);
+  min-height: 0;
+  padding: 2px 4px;
   overflow: auto;
+  scrollbar-width: none;
 }
 
 .empty {

@@ -1,0 +1,278 @@
+/* Glass Lab: an ordinary opaque window (unlike the overlays) and the
+   transparent lens that floats over it. */
+
+.lab {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  background: #111114;
+  color: #f2f2f5;
+  user-select: none;
+}
+
+/* ------------------------------------------------------------ test stage */
+
+.lab-stage {
+  display: grid;
+  /* minmax(0, …): the long scrolling text must not grow its track. */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.lab-tile {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.lab-text {
+  padding: 0 18px;
+}
+.lab-text-inner {
+  will-change: transform;
+}
+.lab-text p {
+  margin: 0 0 18px;
+  font-size: 19px;
+  line-height: 1.45;
+}
+.lab-text-light {
+  background: #fff;
+  color: #000;
+}
+.lab-text-dark {
+  background: #000;
+  color: #fff;
+}
+
+.lab-gradient {
+  --hue: 0deg;
+  background: linear-gradient(
+    115deg,
+    hsl(var(--hue) 90% 55%),
+    hsl(calc(var(--hue) + 90deg) 90% 55%),
+    hsl(calc(var(--hue) + 180deg) 90% 50%),
+    hsl(calc(var(--hue) + 270deg) 90% 55%)
+  );
+}
+
+.lab-checker {
+  background-color: #fff;
+  background-image: repeating-conic-gradient(#000 0 25%, #fff 0 50%);
+  background-size: 64px 64px;
+}
+
+.lab-shapes {
+  background: #f4efe6;
+}
+.lab-shape {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+.lab-shapes-word {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 64px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #1c1c1e;
+}
+
+.lab-media {
+  background: #000;
+}
+.lab-media canvas,
+.lab-media video,
+.lab-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.lab-kenburns {
+  animation: lab-kenburns 14s ease-in-out infinite alternate;
+}
+@keyframes lab-kenburns {
+  from { transform: scale(1) translate(0, 0); }
+  to { transform: scale(1.25) translate(-6%, -4%); }
+}
+.lab-media-pick {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.65);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* ----------------------------------------------------------------- panel */
+
+.lab-panel {
+  overflow-y: auto;
+  padding: 16px 16px 32px;
+  background: #1a1a1f;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  user-select: text;
+}
+
+.lab-panel-head h1 {
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+.lab-panel-head p {
+  margin: 0 0 12px;
+  color: rgba(255, 255, 255, 0.62);
+  line-height: 1.4;
+}
+
+.lab-section {
+  margin-top: 18px;
+}
+.lab-section h2 {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.lab-btn {
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.lab-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.lab-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.lab-segment {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.lab-segment button {
+  flex: 1;
+  padding: 5px 0;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.lab-segment button[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.lab-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 6px 0;
+}
+.lab-row select {
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: #222;
+}
+.lab-row input[type="color"] {
+  width: 44px;
+  height: 26px;
+  border: 0;
+  padding: 0;
+  background: none;
+}
+
+.lab-slider {
+  display: block;
+  margin: 8px 0;
+}
+.lab-slider-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.lab-slider-head output {
+  color: rgba(255, 255, 255, 0.55);
+  font-variant-numeric: tabular-nums;
+}
+.lab-slider input {
+  width: 100%;
+  accent-color: #5ac8fa;
+}
+
+.lab-fps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+.lab-fps-numbers {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.62);
+}
+.lab-fps-numbers strong {
+  font-size: 15px;
+  color: #fff;
+}
+.lab-fps canvas {
+  width: 100%;
+  height: 40px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.lab-error {
+  color: #ff453a;
+}
+
+/* ------------------------------------------------------------------ lens */
+
+.lens {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: end center;
+  padding-bottom: 10px;
+  cursor: grab;
+}
+.lens:active {
+  cursor: grabbing;
+}
+.lens-label {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.85);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+.lab-note {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+}
+

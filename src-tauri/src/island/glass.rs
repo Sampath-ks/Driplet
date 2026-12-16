@@ -78,6 +78,10 @@ impl IslandGlass {
         }
     }
 
+    pub fn is_paused(&self) -> bool {
+        self.surface.as_ref().map_or(true, |surface| surface.is_paused())
+    }
+
     /// Pauses rendering, e.g. while a fullscreen game owns the screen.
     pub fn set_paused(&mut self, paused: bool) {
         if let Some(surface) = self.surface.as_mut() {

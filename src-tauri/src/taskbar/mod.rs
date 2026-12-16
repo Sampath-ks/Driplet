@@ -68,7 +68,7 @@ pub fn setup(app: &AppHandle, enabled: bool) -> anyhow::Result<()> {
         rect: Mutex::new(IslandRect::default()),
         shutdown: AtomicBool::new(false),
     });
-    hover::spawn(window.clone(), shared.clone(), "taskbar://hover");
+    hover::spawn(window.clone(), shared.clone(), "taskbar://hover", hover::Payload::Pointer);
 
     let taskbar = Taskbar {
         shared,
@@ -162,7 +162,16 @@ pub fn taskbar_set_shape(
     taskbar: State<'_, Taskbar>,
     balls: Vec<[f32; 6]>,
     tension: f32,
+    hit: Option<IslandRect>,
 ) -> Result<(), String> {
+    // The hit shape travels with the drawn one, frame for frame, so hover
+    // is tested against exactly what is on screen. A hidden bar keeps the
+    // empty rect `hide` gave it.
+    if let Some(hit) = hit {
+        if taskbar.window.is_visible().unwrap_or(false) {
+            *taskbar.shared.rect.lock().unwrap() = hit;
+        }
+    }
     let result = match taskbar.glass.lock().unwrap().as_mut() {
         Some(surface) => surface.set_metaballs_px(&balls, tension),
         None => Ok(()),
@@ -171,8 +180,8 @@ pub fn taskbar_set_shape(
     result
 }
 
-/// The area that turns click-through off (the bar, plus headroom for the
-/// magnified icons while hovered).
+/// The area that turns click-through off. Normally sent with each shape
+/// frame through `taskbar_set_shape`; kept for callers without a frame.
 #[tauri::command]
 pub fn taskbar_set_hit_rect(taskbar: State<'_, Taskbar>, rect: IslandRect) {
     *taskbar.shared.rect.lock().unwrap() = rect;
@@ -191,6 +200,15 @@ pub fn taskbar_set_enabled(app: AppHandle, enabled: bool) -> Result<(), String> 
         }
     })
     .map_err(|e| e.to_string())
+}
+
+/// Freezes the bar's glass on its last frame for a screenshot.
+pub fn freeze_for_capture(app: &AppHandle, frozen: bool) {
+    if let Some(taskbar) = app.try_state::<Taskbar>() {
+        if let Some(surface) = taskbar.glass.lock().unwrap().as_mut() {
+            surface.set_paused(frozen);
+        }
+    }
 }
 
 /// Brings the Windows taskbar back. Call on exit.

@@ -5,6 +5,8 @@ import type {
   AppGroup,
   ClipItem,
   FeatureInfo,
+  GlassMaterial,
+  GlassQualityStatus,
   IslandInfo,
   IslandRect,
   RectTransition,
@@ -29,16 +31,29 @@ export const ipc = {
       invoke<void>("island_set_rect", { rect, transition }),
     reposition: () => invoke<void>("island_reposition"),
     setGlass: (enabled: boolean) => invoke<void>("island_set_glass", { enabled }),
+    /** True on the desktop, false while an app window is in front. */
+    desktop: () => invoke<boolean>("island_desktop"),
   },
 
   taskbar: {
     info: () => invoke<TaskbarInfo>("taskbar_info"),
-    setShape: (balls: number[][], tension: number) =>
-      invoke<void>("taskbar_set_shape", { balls, tension }),
+    /** `hit`: the capsule on screen this frame, used for hover hit-testing. */
+    setShape: (balls: number[][], tension: number, hit?: IslandRect) =>
+      invoke<void>("taskbar_set_shape", { balls, tension, hit: hit ?? null }),
     setHitRect: (rect: IslandRect) => invoke<void>("taskbar_set_hit_rect", { rect }),
     setEnabled: (enabled: boolean) => invoke<void>("taskbar_set_enabled", { enabled }),
     apps: () => invoke<AppGroup[]>("taskbar_apps"),
     activate: (hwnd: number) => invoke<void>("taskbar_activate", { hwnd }),
+  },
+
+  glassLab: {
+    open: () => invoke<void>("glasslab_open"),
+    resetLens: () => invoke<void>("glasslab_reset_lens"),
+    getMaterial: () => invoke<GlassMaterial>("glass_material_get"),
+    setMaterial: (material: GlassMaterial) => invoke<void>("glass_material_set", { material }),
+    resetMaterial: () => invoke<GlassMaterial>("glass_material_reset"),
+    dripletMaterial: () => invoke<GlassMaterial>("glass_material_driplet"),
+    qualityStatus: () => invoke<GlassQualityStatus>("glass_quality_status"),
   },
 
   media: {

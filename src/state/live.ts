@@ -31,6 +31,8 @@ interface LiveState {
   callStartedAt: number | null;
   stats: Stats | null;
   fullscreen: boolean;
+  /** The desktop is in front (no app window): full island, else the line. */
+  desktop: boolean;
   clipboard: ClipItem[];
   shelf: ShelfItem[];
   reminders: Reminder[];
@@ -51,6 +53,7 @@ export const useLive = create<LiveState>((set) => ({
   callStartedAt: null,
   stats: null,
   fullscreen: false,
+  desktop: true,
   clipboard: [],
   shelf: [],
   reminders: [],

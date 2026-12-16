@@ -56,11 +56,22 @@ windows = { version = "0.58", features = [
   "Win32_System_Variant",
   "Win32_System_DataExchange",
   "Win32_Storage_FileSystem",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Power",
   "Win32_System_Threading",
+  "Win32_UI_Accessibility",
+  "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_Shell",
   "Win32_UI_Shell_PropertiesSystem",
   "Win32_UI_WindowsAndMessaging",
 ] }
+
+# LOCAL ENGINE FIX (temporary): builds liquid-glass from the sibling clone,
+# branch `driplet-shader-fix` (shaped-metaball NaN clamp in
+# liquid_composition.hlsl). Replace with a fork rev or upstream fix before
+# committing: other machines do not have ../liquid-glass.
+[patch."https://github.com/alphamerics/liquid-glass"]
+liquid-glass = { path = "../liquid-glass" }
 
 [profile.release]
 codegen-units = 1

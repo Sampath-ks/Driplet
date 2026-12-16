@@ -27,6 +27,20 @@ pub enum Theme {
     Soft,
 }
 
+/// How hard the liquid glass works.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum GlassQuality {
+    /// High on the charger; on battery the engine adapts (efficient tier on
+    /// integrated GPUs), and Windows battery saver forces the efficient tier.
+    #[default]
+    Auto,
+    /// Maximum fidelity everywhere.
+    High,
+    /// Efficient tier everywhere.
+    BatterySaver,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
@@ -48,6 +62,14 @@ pub struct Settings {
     pub launch_at_login: bool,
     /// Show the glass dock along the bottom edge.
     pub taskbar_mode: bool,
+    pub glass_quality: GlassQuality,
+    /// The collapsed line shown while an app is in front (logical px).
+    pub line_width: u32,
+    pub line_thickness: f32,
+    /// The hover-expanded island: a large, round capsule (logical px).
+    pub expanded_width: u32,
+    pub expanded_height: u32,
+    pub expanded_radius: f32,
 }
 
 impl Default for Settings {
@@ -67,6 +89,12 @@ impl Default for Settings {
             game_strip_enabled: true,
             launch_at_login: false,
             taskbar_mode: false,
+            glass_quality: GlassQuality::Auto,
+            line_width: 160,
+            line_thickness: 4.0,
+            expanded_width: 400,
+            expanded_height: 168,
+            expanded_radius: 44.0,
         }
     }
 }

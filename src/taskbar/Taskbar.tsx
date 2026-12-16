@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { ipc } from "@/lib/ipc";
 import { useLive } from "@/state/live";
 import type { AppGroup } from "@/lib/types";
 import {
   BAR_HEIGHT,
+  BAR_RADIUS,
   BAR_TOP,
   CANVAS_HEIGHT,
   ICON,
@@ -21,8 +22,18 @@ import { AppIcon, StartGlyph } from "./AppIcon";
 import { TrayArea } from "./TrayArea";
 
 const APPS_POLL_MS = 2000;
-/** Extra hit area above the bar while hovered: magnified icons + tooltip. */
-const HOVER_HEADROOM = 64;
+
+/** Canvas-relative pointer from the Rust hover thread. */
+interface PointerEvent {
+  inside: boolean;
+  x: number;
+  y: number;
+}
+
+/** The capsule actually on screen this frame: the hover hit shape. */
+function hitShape(f: BarFrame) {
+  return { x: f.x, y: BAR_TOP + f.offsetY, width: f.width, height: BAR_HEIGHT, radius: BAR_RADIUS };
+}
 
 interface DockItem {
   key: string;
@@ -45,7 +56,7 @@ export function Taskbar() {
 
   const pushShape = useCallback((f: BarFrame) => {
     const { balls, tension } = metaballs(f);
-    ipc.taskbar.setShape(balls, tension).catch((e) => console.warn("taskbar shape rejected", e));
+    ipc.taskbar.setShape(balls, tension, hitShape(f)).catch((e) => console.warn("taskbar shape rejected", e));
   }, []);
 
   const { frame, setPointer, replayEntrance } = useDockPhysics(items.length, canvasWidth, pushShape);
@@ -92,35 +103,41 @@ export function Taskbar() {
     return () => window.clearInterval(id);
   }, [taskbarMode]);
 
-  // Rust tells us when the pointer leaves the hit area (the webview stops
-  // getting mouse events once the canvas goes click-through again).
+  // The ONLY input to the liquid deformation: Rust's hover thread tests the
+  // cursor against the exact capsule on screen and sends enter, every move
+  // and leave on one ordered channel. Webview mouse events are not used:
+  // one queued behind the leave event used to re-arm the wave and freeze it.
+  //
+  // Subscribed ONCE: re-subscribing on layout changes (the app list
+  // reorders on every activation) opened an async gap in which a leave
+  // event could be dropped. The layout is read through a ref instead.
+  const restWidth = barWidthFor(items.length * SLOT);
+  const restAppsStart = (canvasWidth - restWidth) / 2 + PAD_X;
+  const restAppsEnd = restAppsStart + items.length * SLOT;
+  const appsZone = useRef({ start: restAppsStart, end: restAppsEnd });
+  appsZone.current = { start: restAppsStart, end: restAppsEnd };
   useEffect(() => {
-    const unlisten = listen<boolean>("taskbar://hover", (e) => {
-      setHovering(e.payload);
-      if (!e.payload) setPointer(null, false);
+    const unlisten = listen<PointerEvent>("taskbar://hover", ({ payload: p }) => {
+      setHovering(p.inside);
+      if (!p.inside) {
+        setPointer(null, false);
+        return;
+      }
+      const { start, end } = appsZone.current;
+      setPointer(p.x, p.x >= start - SLOT / 2 && p.x <= end + SLOT / 2);
     });
     return () => {
       unlisten.then((f) => f());
     };
   }, [setPointer]);
 
-  // Hit area: the resting bar plus room for magnification; taller while hovered.
-  const restWidth = barWidthFor(items.length * SLOT);
+  // A layout change while resting sends no animation frame: keep the hit
+  // shape in step with the bar anyway.
   useEffect(() => {
-    if (!taskbarMode) return;
-    const x = (canvasWidth - restWidth) / 2 - 40;
-    const top = BAR_TOP - (hovering ? HOVER_HEADROOM : 0);
-    ipc.taskbar
-      .setHitRect({ x, y: top, width: restWidth + 80, height: CANVAS_HEIGHT - top, radius: 0 })
-      .catch(console.error);
-  }, [canvasWidth, restWidth, hovering, taskbarMode]);
-
-  const restAppsStart = (canvasWidth - restWidth) / 2 + PAD_X;
-  const restAppsEnd = restAppsStart + items.length * SLOT;
-  const onMouseMove = (e: MouseEvent) => {
-    const inApps = e.clientX >= restAppsStart - SLOT / 2 && e.clientX <= restAppsEnd + SLOT / 2;
-    setPointer(e.clientX, inApps);
-  };
+    if (taskbarMode) ipc.taskbar.setHitRect(hitShape(frame)).catch(console.error);
+    // Only on layout changes; animation frames carry it with the shape.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taskbarMode, canvasWidth, restWidth]);
 
   // Tooltip on the most magnified icon.
   const hovered = frame.scales.reduce((best, k, i) => (k > frame.scales[best] ? i : best), 0);
@@ -134,7 +151,7 @@ export function Taskbar() {
   });
 
   return (
-    <div className="taskbar-canvas" onMouseMove={onMouseMove} data-glass={glass}>
+    <div className="taskbar-canvas" data-glass={glass}>
       <svg className="taskbar-shape" width={canvasWidth} height={CANVAS_HEIGHT} aria-hidden>
         <path d={svgPath(frame)} />
       </svg>

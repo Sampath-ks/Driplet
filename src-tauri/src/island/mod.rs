@@ -1,5 +1,6 @@
 //! The island: host window, glass backdrop, pointer tracking.
 
+pub mod context;
 pub mod geometry;
 mod glass;
 pub(crate) mod hover;
@@ -66,7 +67,7 @@ pub fn setup(app: &AppHandle, settings: &Settings) -> anyhow::Result<()> {
         rect: Mutex::new(rect),
         shutdown: AtomicBool::new(false),
     });
-    hover::spawn(window.clone(), shared.clone(), "island://hover");
+    hover::spawn(window.clone(), shared.clone(), "island://hover", hover::Payload::Bool);
 
     app.manage(Island {
         shared,
@@ -146,6 +147,24 @@ pub fn island_set_glass(app: AppHandle, enabled: bool) -> Result<(), String> {
         }
     })
     .map_err(|e| e.to_string())
+}
+
+/// Whether the glass was already paused (fullscreen game) when a capture
+/// froze it, so the thaw leaves that pause in place.
+static PAUSED_BEFORE_CAPTURE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Freezes the glass on its last frame for a screenshot (see `screenshot`).
+pub fn freeze_for_capture(app: &AppHandle, frozen: bool) {
+    use std::sync::atomic::Ordering;
+    if let Some(island) = app.try_state::<Island>() {
+        let mut glass = island.glass.lock().unwrap();
+        if frozen {
+            PAUSED_BEFORE_CAPTURE.store(glass.is_paused(), Ordering::Relaxed);
+            glass.set_paused(true);
+        } else if !PAUSED_BEFORE_CAPTURE.load(Ordering::Relaxed) {
+            glass.set_paused(false);
+        }
+    }
 }
 
 /// Pauses glass rendering while a fullscreen app owns the screen.

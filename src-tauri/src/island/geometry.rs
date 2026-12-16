@@ -17,9 +17,10 @@ pub const CANVAS_HEIGHT: u32 = 480;
 /// Gap between the top edge and the island in floating-island placement.
 pub const FLOATING_TOP_GAP: i32 = 8;
 
-/// Slack around the island that still counts as "on it", so a pointer
-/// resting on the very edge of the screen opens a notch reliably.
-pub const HOVER_SLACK_PX: i32 = 4;
+/// Anti-aliasing tolerance of the hit test: a pointer within this distance
+/// of the drawn silhouette counts as on it. Small on purpose: the glass
+/// reacts to contact, not to an approaching pointer.
+pub const HOVER_SLACK_PX: i32 = 1;
 
 /// The visible island inside the canvas, in canvas-relative pixels.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -37,14 +38,54 @@ impl IslandRect {
         [self.x, self.y, self.width, self.height]
     }
 
-    /// Whether a canvas-relative point is on the island (with slack).
+    /// Whether a canvas-relative point is on the visible shape: the same
+    /// rounded rect (corner radius included) the glass draws, tested by its
+    /// signed distance, so the transparent corners never count as hover.
     pub fn contains(&self, px: i32, py: i32) -> bool {
-        let slack = HOVER_SLACK_PX as f32;
-        let (px, py) = (px as f32, py as f32);
-        px >= self.x - slack
-            && px <= self.x + self.width + slack
-            && py >= self.y - slack
-            && py <= self.y + self.height + slack
+        self.signed_distance(px as f32 + 0.5, py as f32 + 0.5) <= HOVER_SLACK_PX as f32
+    }
+
+    /// Signed distance from a point to the rounded rect (negative inside).
+    pub fn signed_distance(&self, px: f32, py: f32) -> f32 {
+        let half_w = self.width * 0.5;
+        let half_h = self.height * 0.5;
+        let radius = self.radius.clamp(0.0, half_w.min(half_h));
+        let qx = (px - (self.x + half_w)).abs() - (half_w - radius);
+        let qy = (py - (self.y + half_h)).abs() - (half_h - radius);
+        let outside = qx.max(0.0).hypot(qy.max(0.0));
+        outside + qx.max(qy).min(0.0) - radius
+    }
+}
+
+#[cfg(test)]
+mod hit_tests {
+    use super::IslandRect;
+
+    // The taskbar capsule: 600 × 52, fully round ends.
+    const BAR: IslandRect = IslandRect { x: 100.0, y: 100.0, width: 600.0, height: 52.0, radius: 26.0 };
+
+    #[test]
+    fn inside_the_capsule_counts() {
+        assert!(BAR.contains(400, 125)); // middle
+        assert!(BAR.contains(400, 100)); // top edge
+        assert!(BAR.contains(110, 126)); // inside the round end
+    }
+
+    #[test]
+    fn near_but_outside_never_counts() {
+        assert!(!BAR.contains(400, 96)); // 4 px above the top edge
+        assert!(!BAR.contains(400, 157)); // 5 px below the bottom edge
+        assert!(!BAR.contains(94, 126)); // 6 px left of the end
+        // The transparent corner of the bounding box is not glass.
+        assert!(!BAR.contains(102, 102));
+        assert!(!BAR.contains(697, 149));
+    }
+
+    #[test]
+    fn thin_line_is_hittable_at_the_screen_edge() {
+        let line = IslandRect { x: 280.0, y: 0.0, width: 160.0, height: 4.0, radius: 2.0 };
+        assert!(line.contains(360, 0));
+        assert!(!line.contains(360, 8));
     }
 }
 

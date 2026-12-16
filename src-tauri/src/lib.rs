@@ -9,6 +9,9 @@ mod com;
 mod features;
 mod island;
 mod settings;
+mod glass_quality;
+mod glasslab;
+mod screenshot;
 mod taskbar;
 
 use std::sync::Mutex;
@@ -34,6 +37,7 @@ fn settings_get(state: State<'_, AppSettings>) -> Settings {
 fn settings_set(app: AppHandle, state: State<'_, AppSettings>, settings: Settings) -> Result<(), String> {
     settings::save(&settings).map_err(|e| e.to_string())?;
     *state.0.lock().unwrap() = settings.clone();
+    glass_quality::apply(&app);
     let _ = app.emit("settings://changed", settings);
     Ok(())
 }
@@ -68,8 +72,9 @@ fn toggle_taskbar(app: &AppHandle) -> bool {
 fn build_tray(app: &AppHandle, taskbar_mode: bool) -> tauri::Result<()> {
     let taskbar_item =
         CheckMenuItem::with_id(app, "taskbar", "Taskbar mode", true, taskbar_mode, None::<&str>)?;
+    let lab = MenuItem::with_id(app, "glasslab", "Glass Lab…", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Driplet", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&taskbar_item, &quit])?;
+    let menu = Menu::with_items(app, &[&taskbar_item, &lab, &quit])?;
     let mut tray = TrayIconBuilder::new()
         .tooltip("Driplet")
         .menu(&menu)
@@ -77,6 +82,11 @@ fn build_tray(app: &AppHandle, taskbar_mode: bool) -> tauri::Result<()> {
             "taskbar" => {
                 let on = toggle_taskbar(app);
                 let _ = taskbar_item.set_checked(on);
+            }
+            "glasslab" => {
+                if let Err(error) = glasslab::open(app) {
+                    log::warn!("glass lab: {error}");
+                }
             }
             "quit" => app.exit(0),
             _ => {}
@@ -108,12 +118,21 @@ pub fn run() {
         .manage(clipboard_history)
         .manage(shelf::Shelf::default())
         .manage(reminder_store.clone())
+        .manage(glasslab::LabGlass::default())
         .setup(move |app| {
             let handle = app.handle().clone();
 
+            // Before any glass exists, so the first surface already uses it.
+            glasslab::seed_material();
             island::setup(&handle, &settings)?;
             taskbar::setup(&handle, settings.taskbar_mode)?;
             build_tray(&handle, settings.taskbar_mode)?;
+            // Development shortcut: `DRIPLET_OPEN_GLASSLAB=1` opens the lab at start.
+            if std::env::var_os("DRIPLET_OPEN_GLASSLAB").is_some_and(|v| v == "1") {
+                if let Err(error) = glasslab::open(&handle) {
+                    log::warn!("glass lab: {error}");
+                }
+            }
 
             if let Err(error) = handle.global_shortcut().register(mic_shortcut()) {
                 log::warn!("mic hotkey unavailable (taken by another app?): {error}");
@@ -125,6 +144,9 @@ pub fn run() {
             system_stats::spawn(handle.clone());
             clipboard::spawn(handle.clone(), clipboard_items, settings.clipboard_history_limit);
             reminders::spawn(handle.clone(), reminder_store);
+            glass_quality::spawn(handle.clone());
+            island::context::spawn(handle.clone());
+            screenshot::spawn(handle.clone());
 
             Ok(())
         })
@@ -150,6 +172,14 @@ pub fn run() {
             taskbar::taskbar_set_enabled,
             taskbar::apps::taskbar_apps,
             taskbar::apps::taskbar_activate,
+            glasslab::glasslab_open,
+            glasslab::glasslab_reset_lens,
+            glasslab::glass_material_get,
+            glasslab::glass_material_set,
+            glasslab::glass_material_reset,
+            glasslab::glass_material_driplet,
+            glass_quality::glass_quality_status,
+            island::context::island_desktop,
             media::media_control,
             media::media_seek,
             audio::audio_get_volume,
