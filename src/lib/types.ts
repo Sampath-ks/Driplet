@@ -24,7 +24,38 @@ export interface Settings {
   expandedWidth: number;
   expandedHeight: number;
   expandedRadius: number;
+  // General
+  islandEnabled: boolean;
+  animationsEnabled: boolean;
+  appearance: Appearance;
+  screenshotVisible: boolean;
+  // Water
+  waterEnabled: boolean;
+  /** Largest outward swell of the glass, logical px (2–4 recommended). */
+  waterMaxDisplacement: number;
+  waterRadius: number;
+  waterPeriod: number;
+  waterDamping: number;
+  /** 0 = corners swell freely, 1 = corners hold still. */
+  waterCornerSensitivity: number;
+  // Taskbar
+  taskbarVisibility: TaskbarVisibility;
+  taskbarHideDelayMs: number;
+  taskbarRevealMs: number;
+  taskbarIconSize: number;
+  taskbarBottomMargin: number;
+  taskbarShowTray: boolean;
+  taskbarShowMedia: boolean;
+  taskbarShowClock: boolean;
+  taskbarShowIndicators: boolean;
+  // Island
+  islandAppAware: boolean;
+  // Performance
+  showDiagnostics: boolean;
 }
+
+export type Appearance = "system" | "light" | "dark";
+export type TaskbarVisibility = "smart" | "always" | "auto-hide";
 
 export interface IslandRect {
   x: number;

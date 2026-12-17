@@ -1,0 +1,88 @@
+/* Glass context menu. The liquid glass is the native window behind this
+   page (radius 16, see src-tauri/src/menu.rs); sizes match src/menu/spec.ts. */
+
+html[data-view="menu"],
+html[data-view="menu"] body,
+html[data-view="menu"] #root {
+  background: transparent;
+  overflow: hidden;
+}
+
+.glass-menu {
+  box-sizing: border-box;
+  width: 100vw;
+  height: 100vh;
+  padding: 6px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  /* A whisper of tint keeps text legible over any backdrop. */
+  background: rgba(18, 18, 22, 0.22);
+  color: #fff;
+  font: 500 13px/1 var(--font, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  user-select: none;
+}
+
+.glass-menu-item {
+  box-sizing: border-box;
+  flex: 0 0 32px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+  transition: background 90ms ease-out;
+}
+.glass-menu-item[data-focus="true"] {
+  background: rgba(255, 255, 255, 0.16);
+}
+.glass-menu-item[data-danger="true"] {
+  color: #ff8a80;
+}
+
+.glass-menu-sep {
+  flex: 0 0 9px;
+  position: relative;
+}
+.glass-menu-sep::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 4px;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.glass-menu-header {
+  box-sizing: border-box;
+  flex: 0 0 34px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  font-weight: 650;
+  opacity: 0.85;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+html[data-appearance="light"] .glass-menu {
+  background: rgba(255, 255, 255, 0.34);
+  color: #111;
+  text-shadow: none;
+}
+html[data-appearance="light"] .glass-menu-item[data-focus="true"] {
+  background: rgba(0, 0, 0, 0.08);
+}
+html[data-appearance="light"] .glass-menu-item[data-danger="true"] {
+  color: #c62828;
+}
+html[data-appearance="light"] .glass-menu-sep::after {
+  background: rgba(0, 0, 0, 0.14);
+}

@@ -7,7 +7,7 @@
 
 pub mod apps;
 mod icons;
-mod shell;
+pub mod shell;
 
 use std::sync::{atomic::AtomicBool, Arc, Mutex};
 
@@ -90,6 +90,10 @@ pub fn setup(app: &AppHandle, enabled: bool) -> anyhow::Result<()> {
 
 impl Taskbar {
     fn show(&self) -> anyhow::Result<()> {
+        crate::island::window::without_stealing_focus(|| self.show_inner())
+    }
+
+    fn show_inner(&self) -> anyhow::Result<()> {
         shell::set_windows_taskbar_visible(false);
         self.window.show()?;
         let mut glass = self.glass.lock().unwrap();

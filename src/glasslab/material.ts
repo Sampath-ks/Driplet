@@ -134,3 +134,65 @@ export function fromHex(hex: string): [number, number, number] {
   const n = parseInt(hex.slice(1), 16);
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
+
+/**
+ * The named looks offered in Settings › Liquid Glass. "Apple Liquid Glass"
+ * is Driplet's own tuned material (restored from the backend, not listed
+ * here); anything edited by hand shows as "Custom".
+ */
+export const NAMED_PRESETS: Preset[] = [
+  {
+    name: "Crystal Clear",
+    hint: "Almost no blur or tint: pure lensing at the rim",
+    values: {
+      blurRadius: 0.5,
+      refractionStrength: 64,
+      edgeBand: 0.55,
+      chromaticOffset: 2.8,
+      chromaticBlend: 1,
+      tintStrength: 0.02,
+      tintColor: [1, 1, 1],
+      vibrancy: 0.15,
+      vibrancySaturation: 0.15,
+      outlineStrength: 1.8,
+      outlineThickness: 5,
+      outlineMirror: 0.85,
+      borderThickness: 1,
+      borderOpacity: 0.1,
+      rimShadow: 0.2,
+    },
+  },
+  PRESETS.find((p) => p.name === "Frosted")!,
+  {
+    name: "Dark Glass",
+    hint: "Smoked glass: dark tint and soft blur, light text stays legible",
+    values: {
+      blurRadius: 10,
+      refractionStrength: 34,
+      edgeBand: 0.4,
+      chromaticOffset: 1.4,
+      chromaticBlend: 0.8,
+      tintStrength: 0.48,
+      tintColor: [0.05, 0.05, 0.07],
+      vibrancy: 0.5,
+      vibrancySaturation: 0.35,
+      outlineStrength: 1.2,
+      outlineThickness: 4,
+      outlineMirror: 0.6,
+      borderThickness: 1.4,
+      borderOpacity: 0.2,
+      rimShadow: 0.4,
+    },
+  },
+];
+
+/** True when every value of the preset matches the material. */
+export function matchesPreset(material: GlassMaterial, preset: Preset): boolean {
+  return Object.entries(preset.values).every(([key, value]) => {
+    const current = material[key as keyof GlassMaterial];
+    if (Array.isArray(value) && Array.isArray(current)) {
+      return value.every((v, i) => Math.abs(v - (current as number[])[i]) < 1e-3);
+    }
+    return typeof value === "number" && typeof current === "number" && Math.abs(value - current) < 1e-3;
+  });
+}

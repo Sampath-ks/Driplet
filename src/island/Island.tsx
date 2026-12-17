@@ -1,4 +1,5 @@
 import { useLive } from "@/state/live";
+import { openMenu } from "@/menu/spec";
 import { rectFor } from "./geometry";
 import { useIslandMode } from "./useIslandMode";
 import { useIslandShape } from "./useIslandShape";
@@ -25,6 +26,10 @@ export function Island() {
     <div
       className={`island theme-${theme} mode-${mode}`}
       data-hidden={hidden}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        openMenu(e.screenX, e.screenY + 8, "island");
+      }}
       style={{
         left: rect.x,
         top: rect.y,

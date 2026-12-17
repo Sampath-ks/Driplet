@@ -73,7 +73,7 @@ pub fn setup(app: &AppHandle, settings: &Settings) -> anyhow::Result<()> {
         shared,
         glass: Mutex::new(glass),
     });
-    window.show()?;
+    window::without_stealing_focus(|| window.show())?;
     Ok(())
 }
 
@@ -164,6 +164,17 @@ pub fn freeze_for_capture(app: &AppHandle, frozen: bool) {
         } else if !PAUSED_BEFORE_CAPTURE.load(Ordering::Relaxed) {
             glass.set_paused(false);
         }
+    }
+}
+
+/// Settings → "Dynamic Island" on/off: hides the window and pauses its glass.
+pub fn set_visible(app: &AppHandle, visible: bool) {
+    let Some(window) = app.get_webview_window(WINDOW_LABEL) else { return };
+    set_glass_paused(app, !visible);
+    if visible {
+        let _ = window::without_stealing_focus(|| window.show());
+    } else {
+        let _ = window.hide();
     }
 }
 

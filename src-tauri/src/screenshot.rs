@@ -70,6 +70,14 @@ struct Trigger {
 static TX: OnceLock<Mutex<Sender<Trigger>>> = OnceLock::new();
 /// The held-back key is down; swallow its repeats and release.
 static HOLDING: AtomicBool = AtomicBool::new(false);
+/// Settings → "Visible in screenshots". Off: captures leave Driplet out.
+static ENABLED: AtomicBool = AtomicBool::new(true);
+
+/// Turns the screenshot hand-off on or off (the hook stays armed; when
+/// off it passes every key straight through).
+pub fn set_enabled(enabled: bool) {
+    ENABLED.store(enabled, Ordering::Relaxed);
+}
 
 
 fn down(vk: VIRTUAL_KEY) -> bool {
@@ -84,7 +92,7 @@ unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARA
     if code == HC_ACTION as i32 {
         let event = &*(lparam.0 as *const KBDLLHOOKSTRUCT);
 
-        if event.dwExtraInfo != REPLAY_TAG {
+        if event.dwExtraInfo != REPLAY_TAG && (ENABLED.load(Ordering::Relaxed) || HOLDING.load(Ordering::Relaxed)) {
             let vk = event.vkCode as u16;
             let is_capture_key =
                 vk == VK_SNAPSHOT.0 || (vk == b'S' as u16 && win_down() && down(VK_SHIFT));
@@ -204,6 +212,7 @@ fn freeze_glass(app: &AppHandle, frozen: bool) {
     crate::island::freeze_for_capture(app, frozen);
     crate::taskbar::freeze_for_capture(app, frozen);
     crate::glasslab::freeze_for_capture(app, frozen);
+    crate::menu::freeze_for_capture(app, frozen);
 }
 
 /// Runs `job` on the main thread (which owns the windows) and waits for it.
@@ -253,6 +262,26 @@ pub fn spawn(app: AppHandle) {
             }
         })
         .expect("spawn screenshot worker");
+
+    // Dev builds only: creating `%TEMP%\driplet-capture.flag` runs the same
+    // hand-off as a Win+PrtSc press, for automated visual checks when no
+    // physical key can be pressed.
+    #[cfg(debug_assertions)]
+    std::thread::Builder::new()
+        .name("screenshot-dev-trigger".into())
+        .spawn(|| {
+            let flag = std::env::temp_dir().join("driplet-capture.flag");
+            loop {
+                std::thread::sleep(Duration::from_millis(250));
+                if std::fs::remove_file(&flag).is_ok() {
+                    if let Some(tx) = TX.get() {
+                        let trigger = Trigger { key: VK_SNAPSHOT.0, ctrl: false, shift: false, alt: false, win: true };
+                        let _ = tx.lock().unwrap().send(trigger);
+                    }
+                }
+            }
+        })
+        .expect("spawn screenshot dev trigger");
 
     // The hook needs a thread with a message loop.
     //

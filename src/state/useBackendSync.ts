@@ -33,6 +33,7 @@ export function useBackendSync() {
     ipc.reminders.list().then((reminders) => set({ reminders })).catch(console.error);
 
     on<Settings>("settings://changed", (settings) => set({ settings }));
+    ipc.shell.overlay().then((shellOverlay) => set({ shellOverlay })).catch(console.error);
     on<NowPlaying | null>("media://update", (media) => {
       // Artwork is only sent when the track changes; keep the last one.
       const prev = useLive.getState().media;
@@ -59,6 +60,9 @@ export function useBackendSync() {
     on<Stats>("stats://update", (stats) => set({ stats }));
     on<boolean>("game://fullscreen", (fullscreen) => set({ fullscreen }));
     on<boolean>("island://desktop", (desktop) => set({ desktop }));
+    on<boolean>("shell://overlay", (shellOverlay) => set({ shellOverlay }));
+    on<boolean>("menu://open", () => set({ menuOpen: true }));
+    on<boolean>("menu://closed", () => set({ menuOpen: false }));
     on<ClipItem[]>("clipboard://update", (clipboard) => set({ clipboard }));
     on<ShelfItem[]>("shelf://update", (shelf) => {
       set({ shelf });

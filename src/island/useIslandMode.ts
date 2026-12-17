@@ -18,6 +18,9 @@ export function useIslandMode(): IslandMode {
   const alert = useLive((s) => s.alert);
   const clearAlert = useLive((s) => s.clearAlert);
   const desktop = useLive((s) => s.desktop);
+  const appAware = useLive((s) => s.settings?.islandAppAware ?? true);
+  // While Driplet's context menu is open the island holds its shape.
+  const menuOpen = useLive((s) => s.menuOpen);
   const delay = useLive((s) => s.settings?.hoverOpenDelayMs ?? 120);
   const timer = useRef<number | undefined>(undefined);
 
@@ -30,12 +33,13 @@ export function useIslandMode(): IslandMode {
 
   useEffect(() => {
     window.clearTimeout(timer.current);
+    if (menuOpen && !hovering) return;
     timer.current = window.setTimeout(
       () => setOpen(hovering),
       hovering ? delay : LEAVE_GRACE_MS,
     );
     return () => window.clearTimeout(timer.current);
-  }, [hovering, delay]);
+  }, [hovering, delay, menuOpen]);
 
   // Alerts auto-dismiss. A due reminder stays until answered.
   useEffect(() => {
@@ -48,5 +52,5 @@ export function useIslandMode(): IslandMode {
   if (alert) return "peek";
   // With an app in front the idle island shrinks to a thin line; hovering
   // it still opens the full island above.
-  return desktop ? "compact" : "line";
+  return desktop || !appAware ? "compact" : "line";
 }

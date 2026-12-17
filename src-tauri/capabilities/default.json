@@ -6,7 +6,9 @@
     "island",
     "taskbar",
     "glasslab",
-    "glasslab-lens"
+    "glasslab-lens",
+    "settings",
+    "menu"
   ],
   "permissions": [
     "core:default",

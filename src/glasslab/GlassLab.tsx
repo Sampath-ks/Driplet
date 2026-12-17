@@ -175,7 +175,7 @@ export function GlassLab() {
   );
 }
 
-function Slider({ spec, value, onChange }: { spec: Omit<SliderSpec, "key">; value: number; onChange: (v: number) => void }) {
+export function Slider({ spec, value, onChange }: { spec: Omit<SliderSpec, "key">; value: number; onChange: (v: number) => void }) {
   const decimals = spec.step >= 1 ? 0 : spec.step >= 0.1 ? 1 : 2;
   return (
     <label className="lab-slider" title={spec.hint}>

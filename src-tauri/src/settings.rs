@@ -70,6 +70,64 @@ pub struct Settings {
     pub expanded_width: u32,
     pub expanded_height: u32,
     pub expanded_radius: f32,
+
+    // ---- General
+    pub island_enabled: bool,
+    /// Off: every spring snaps straight to its target.
+    pub animations_enabled: bool,
+    pub appearance: Appearance,
+    /// Make the glass visible to Print Screen / Win+Shift+S (see screenshot.rs).
+    pub screenshot_visible: bool,
+
+    // ---- Water deformation (taskbar)
+    pub water_enabled: bool,
+    /// Peak rise of the liquid swell above the bar edge (logical px).
+    pub water_max_displacement: f32,
+    /// Half-width of the swell around the pointer (logical px).
+    pub water_radius: f32,
+    /// Spring period of the swell (seconds): lower is snappier.
+    pub water_period: f32,
+    /// Damping ratio: 1 = critically damped, no overshoot.
+    pub water_damping: f32,
+    /// How much of the swell survives near the rounded ends (0..1).
+    pub water_corner_sensitivity: f32,
+
+    // ---- Taskbar
+    pub taskbar_visibility: TaskbarVisibility,
+    pub taskbar_hide_delay_ms: u32,
+    pub taskbar_reveal_ms: u32,
+    pub taskbar_icon_size: u32,
+    pub taskbar_bottom_margin: u32,
+    pub taskbar_show_tray: bool,
+    pub taskbar_show_media: bool,
+    pub taskbar_show_clock: bool,
+    pub taskbar_show_indicators: bool,
+
+    // ---- Island
+    /// Collapse to the thin line while an app is in front.
+    pub island_app_aware: bool,
+
+    // ---- Performance
+    pub show_diagnostics: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Appearance {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TaskbarVisibility {
+    /// Visible on the desktop, hidden while an app is in front.
+    #[default]
+    Smart,
+    Always,
+    AutoHide,
 }
 
 impl Default for Settings {
@@ -95,6 +153,27 @@ impl Default for Settings {
             expanded_width: 400,
             expanded_height: 168,
             expanded_radius: 44.0,
+            island_enabled: true,
+            animations_enabled: true,
+            appearance: Appearance::System,
+            screenshot_visible: true,
+            water_enabled: true,
+            water_max_displacement: 3.0,
+            water_radius: 110.0,
+            water_period: 0.34,
+            water_damping: 0.95,
+            water_corner_sensitivity: 0.3,
+            taskbar_visibility: TaskbarVisibility::Smart,
+            taskbar_hide_delay_ms: 450,
+            taskbar_reveal_ms: 220,
+            taskbar_icon_size: 30,
+            taskbar_bottom_margin: 6,
+            taskbar_show_tray: true,
+            taskbar_show_media: true,
+            taskbar_show_clock: true,
+            taskbar_show_indicators: true,
+            island_app_aware: true,
+            show_diagnostics: false,
         }
     }
 }
@@ -127,4 +206,21 @@ pub fn save(settings: &Settings) -> anyhow::Result<()> {
     fs::write(&tmp, serde_json::to_vec_pretty(settings)?)?;
     fs::rename(tmp, settings_path())?;
     Ok(())
+}
+
+/// Launch with Windows: one value under the per-user Run key (no admin
+/// rights, removed again when the setting is turned off).
+pub fn apply_launch_at_login(enabled: bool) -> std::io::Result<()> {
+    use winreg::{enums::{HKEY_CURRENT_USER, KEY_SET_VALUE}, RegKey};
+    let run = RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey_with_flags(r"Software\Microsoft\Windows\CurrentVersion\Run", KEY_SET_VALUE)?;
+    if enabled {
+        let exe = std::env::current_exe()?;
+        run.set_value("Driplet", &format!("\"{}\"", exe.display()))
+    } else {
+        match run.delete_value("Driplet") {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            other => other,
+        }
+    }
 }

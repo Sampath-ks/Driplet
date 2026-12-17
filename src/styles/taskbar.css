@@ -153,3 +153,21 @@
   display: flex;
   gap: 10px;
 }
+
+/* System groups are buttons that open the native surfaces. */
+.tray-lang.tray-btn,
+.tray-clock.tray-btn,
+.tray-status.tray-btn {
+  padding: 0 6px;
+  justify-content: center;
+  color: inherit;
+}
+.tray-status.tray-btn {
+  flex-direction: row;
+  align-items: center;
+}
+
+/* Several windows: a wider indicator, like the Windows taskbar. */
+.run-dot[data-many="true"] {
+  width: 12px;
+}

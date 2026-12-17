@@ -65,7 +65,14 @@ pub fn open(app: &AppHandle) -> anyhow::Result<()> {
 }
 
 fn open_lens(app: &AppHandle) -> anyhow::Result<()> {
-    let lens = WebviewWindowBuilder::new(app, LENS_LABEL, WebviewUrl::App("index.html?view=glasslens".into()))
+    let lens = build_lens(app)?;
+    finish_lens(app, lens)
+}
+
+/// Builds the (hidden-styled) lens window. Safe off the main thread, and
+/// must be off it when called from a command: see `menu::menu_open`.
+fn build_lens(app: &AppHandle) -> anyhow::Result<WebviewWindow> {
+    Ok(WebviewWindowBuilder::new(app, LENS_LABEL, WebviewUrl::App("index.html?view=glasslens".into()))
         .title("Glass Lab lens")
         .inner_size(LENS_WIDTH, LENS_HEIGHT)
         .decorations(false)
@@ -76,7 +83,11 @@ fn open_lens(app: &AppHandle) -> anyhow::Result<()> {
         .skip_taskbar(true)
         .center()
         .additional_browser_args(BROWSER_ARGS)
-        .build()?;
+        .build()?)
+}
+
+/// On the main thread: host styles and the glass surface under the lens.
+fn finish_lens(app: &AppHandle, lens: WebviewWindow) -> anyhow::Result<()> {
     let hwnd = lens.hwnd()?.0 as isize;
     // Same host treatment as the island: borderless, tool window, and
     // excluded from capture so the glass never refracts the lens's own UI.
@@ -128,7 +139,7 @@ pub fn freeze_for_capture(app: &AppHandle, frozen: bool) {
     }
 }
 
-fn close_lens(app: &AppHandle) {
+pub fn close_lens(app: &AppHandle) {
     *app.state::<LabGlass>().0.lock().unwrap() = None;
     if let Some(lens) = app.get_webview_window(LENS_LABEL) {
         let _ = lens.destroy();
@@ -148,24 +159,58 @@ fn on_main(app: &AppHandle, job: impl FnOnce(&AppHandle) -> anyhow::Result<()> +
 // ---------------------------------------------------------------- commands
 
 #[tauri::command]
-pub fn glasslab_open(app: AppHandle) -> Result<(), String> {
-    on_main(&app, open)
+pub async fn glasslab_open(app: AppHandle) -> Result<(), String> {
+    // Windows are built here, off the main thread (see `menu::menu_open`).
+    match app.get_webview_window(LAB_LABEL) {
+        Some(lab) => {
+            let _ = lab.unminimize();
+            let _ = lab.show();
+            let _ = lab.set_focus();
+        }
+        None => {
+            let lab = WebviewWindowBuilder::new(&app, LAB_LABEL, WebviewUrl::App("index.html?view=glasslab".into()))
+                .title("Driplet Glass Lab")
+                .inner_size(1360.0, 860.0)
+                .min_inner_size(900.0, 600.0)
+                .center()
+                .additional_browser_args(BROWSER_ARGS)
+                .build()
+                .map_err(|e| e.to_string())?;
+            let handle = app.clone();
+            lab.on_window_event(move |event| {
+                if let WindowEvent::Destroyed = event {
+                    close_lens(&handle);
+                }
+            });
+        }
+    }
+    ensure_lens(app).await
 }
 
-/// Shows the lens again after it was closed, centred over the lab.
+/// Shows the lens again after it was closed, centred over the lab (or over
+/// Settings, whose Liquid Glass page uses it).
 #[tauri::command]
-pub fn glasslab_reset_lens(app: AppHandle) -> Result<(), String> {
-    on_main(&app, |app| {
-        match app.get_webview_window(LENS_LABEL) {
-            Some(lens) => center_over_lab(app, &lens)?,
-            None => open_lens(app)?,
-        }
-        Ok(())
+pub async fn glasslab_reset_lens(app: AppHandle) -> Result<(), String> {
+    ensure_lens(app).await
+}
+
+async fn ensure_lens(app: AppHandle) -> Result<(), String> {
+    if let Some(lens) = app.get_webview_window(LENS_LABEL) {
+        return on_main(&app, move |app| center_over_lab(app, &lens));
+    }
+    let lens = build_lens(&app).map_err(|e| e.to_string())?;
+    on_main(&app, move |app| {
+        finish_lens(app, lens.clone())?;
+        center_over_lab(app, &lens)
     })
 }
 
 fn center_over_lab(app: &AppHandle, lens: &WebviewWindow) -> anyhow::Result<()> {
-    let Some(lab) = app.get_webview_window(LAB_LABEL) else {
+    // Over the lab, or over Settings (its Liquid Glass page uses the lens).
+    let Some(lab) = app
+        .get_webview_window(LAB_LABEL)
+        .or_else(|| app.get_webview_window(crate::settings_window::SETTINGS_LABEL))
+    else {
         return Ok(());
     };
     let (pos, size, own) = (lab.outer_position()?, lab.outer_size()?, lens.outer_size()?);

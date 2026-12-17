@@ -18,10 +18,16 @@ import type {
   VolumeState,
 } from "./types";
 
+export type WindowCommand = "restore" | "minimize" | "maximize" | "close";
+export type ShellAction = "start" | "power-menu" | "quick-settings" | "notifications" | "language" | "tray-settings";
+export type MenuKind = "shell" | "island" | "app";
+export type SettingsSection = "general" | "glass" | "water" | "taskbar" | "island" | "performance";
+
 export const ipc = {
   settings: {
     get: () => invoke<Settings>("settings_get"),
     set: (settings: Settings) => invoke<void>("settings_set", { settings }),
+    defaults: () => invoke<Settings>("settings_defaults"),
   },
   features: () => invoke<FeatureInfo[]>("features_catalog"),
 
@@ -44,6 +50,30 @@ export const ipc = {
     setEnabled: (enabled: boolean) => invoke<void>("taskbar_set_enabled", { enabled }),
     apps: () => invoke<AppGroup[]>("taskbar_apps"),
     activate: (hwnd: number) => invoke<void>("taskbar_activate", { hwnd }),
+    launch: (id: string, exe: string) => invoke<void>("taskbar_launch", { id, exe }),
+    windowCommand: (hwnd: number, command: WindowCommand) =>
+      invoke<void>("taskbar_window_command", { hwnd, command }),
+  },
+
+  /** Native shell surfaces (Start, Quick Settings, Notification Center…). */
+  shell: {
+    action: (action: ShellAction) => invoke<void>("shell_action", { action }),
+    /** True while Start, search or another shell flyout is in front. */
+    overlay: () => invoke<boolean>("shell_overlay"),
+  },
+
+  menu: {
+    open: (x: number, y: number, width: number, height: number, kind: MenuKind, target?: string) =>
+      invoke<void>("menu_open", { x, y, width, height, kind, target: target ?? null }),
+    close: () => invoke<void>("menu_close"),
+  },
+
+  app: {
+    openSettings: (section?: SettingsSection) =>
+      invoke<void>("settings_open", { section: section ?? null }),
+    closeSettingsLens: () => invoke<void>("settings_close_lens"),
+    restart: () => invoke<void>("app_restart"),
+    exit: () => invoke<void>("app_exit"),
   },
 
   glassLab: {

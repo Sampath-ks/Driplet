@@ -6,16 +6,17 @@ use serde::Serialize;
 use windows::{
     core::PWSTR,
     Win32::{
-        Foundation::{CloseHandle, BOOL, HWND, LPARAM, TRUE},
+        Foundation::{CloseHandle, BOOL, HWND, LPARAM, TRUE, WPARAM},
         Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED},
         System::Threading::{
             OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
             PROCESS_QUERY_LIMITED_INFORMATION,
         },
         UI::WindowsAndMessaging::{
-            EnumWindows, GetWindow, GetWindowLongPtrW, GetWindowTextLengthW, GetWindowTextW,
-            GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow,
-            GWL_EXSTYLE, GW_OWNER, SW_RESTORE, WS_EX_TOOLWINDOW,
+            EnumWindows, GetForegroundWindow, GetWindow, GetWindowLongPtrW, GetWindowTextLengthW,
+            GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, PostMessageW,
+            SetForegroundWindow, ShowWindow, GWL_EXSTYLE, GW_OWNER, SC_CLOSE, SC_MAXIMIZE, SC_MINIMIZE,
+            SC_RESTORE, SW_MINIMIZE, SW_RESTORE, WM_SYSCOMMAND, WS_EX_TOOLWINDOW,
         },
     },
 };
@@ -139,6 +140,11 @@ pub fn taskbar_apps() -> Vec<AppGroup> {
 pub fn taskbar_activate(hwnd: isize) -> Result<(), String> {
     let hwnd = HWND(hwnd as *mut _);
     unsafe {
+        // Taskbar semantics: clicking the window already in front minimizes it.
+        if GetForegroundWindow() == hwnd && !IsIconic(hwnd).as_bool() {
+            let _ = ShowWindow(hwnd, SW_MINIMIZE);
+            return Ok(());
+        }
         if IsIconic(hwnd).as_bool() {
             let _ = ShowWindow(hwnd, SW_RESTORE);
         }
@@ -147,4 +153,39 @@ pub fn taskbar_activate(hwnd: isize) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// The window menu's actions, delivered as the app's own WM_SYSCOMMAND so
+/// the app handles them exactly as from its title bar (it may still ask
+/// to save before closing, for example).
+#[tauri::command]
+pub fn taskbar_window_command(hwnd: isize, command: String) -> Result<(), String> {
+    let hwnd = HWND(hwnd as *mut _);
+    let sc = match command.as_str() {
+        "restore" => SC_RESTORE,
+        "minimize" => SC_MINIMIZE,
+        "maximize" => SC_MAXIMIZE,
+        "close" => SC_CLOSE,
+        other => return Err(format!("unknown window command {other}")),
+    };
+    unsafe {
+        PostMessageW(hwnd, WM_SYSCOMMAND, WPARAM(sc as usize), LPARAM(0)).map_err(|e| e.to_string())
+    }
+}
+/// "New window" in an app's menu: starts the app again. A packaged app
+/// (AppUserModelID `Family!App`) is started through the shell, like the
+/// Start menu does; anything else from its executable.
+#[tauri::command]
+pub fn taskbar_launch(id: String, exe: String) -> Result<(), String> {
+    use std::process::Command;
+    let spawned = if id.contains('!') && !id.contains(['\\', '/']) {
+        Command::new("explorer.exe").arg(format!("shell:AppsFolder\\{id}")).spawn()
+    } else {
+        let path = std::path::Path::new(&exe);
+        if !path.is_absolute() || !path.exists() || path.extension().map_or(true, |e| !e.eq_ignore_ascii_case("exe")) {
+            return Err(format!("not an executable: {exe}"));
+        }
+        Command::new(path).current_dir(path.parent().unwrap_or(path)).spawn()
+    };
+    spawned.map(|_| ()).map_err(|e| e.to_string())
 }

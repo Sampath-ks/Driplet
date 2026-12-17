@@ -91,6 +91,30 @@ fn evaluate() {
             let _ = app.emit("island://desktop", desktop);
         }
     }
+    let overlay = unsafe { shell_overlay_in_front() };
+    if OVERLAY.swap(overlay, Ordering::Relaxed) != overlay {
+        if let Some(app) = APP.get() {
+            let _ = app.emit("shell://overlay", overlay);
+        }
+    }
+}
+
+/// A shell flyout or menu (Start, Quick Settings, notifications, a context
+/// menu) is in front: the taskbar stays up while the user is in it.
+static OVERLAY: AtomicBool = AtomicBool::new(false);
+
+unsafe fn shell_overlay_in_front() -> bool {
+    let hwnd = GetForegroundWindow();
+    if hwnd.is_invalid() {
+        return false;
+    }
+    let class = class_of(hwnd);
+    class != "Shell_TrayWnd" && class != "Shell_SecondaryTrayWnd" && SHELL_CLASSES.contains(&class.as_str())
+}
+
+#[tauri::command]
+pub fn shell_overlay() -> bool {
+    OVERLAY.load(Ordering::Relaxed)
 }
 
 unsafe fn class_of(hwnd: HWND) -> String {

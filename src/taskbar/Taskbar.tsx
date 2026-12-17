@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { listen } from "@tauri-apps/api/event";
+import { emit, listen } from "@tauri-apps/api/event";
+import { invoke } from "@tauri-apps/api/core";
 import { ipc } from "@/lib/ipc";
 import { useLive } from "@/state/live";
-import type { AppGroup } from "@/lib/types";
+import type { AppGroup, IslandRect } from "@/lib/types";
+import { openMenu } from "@/menu/spec";
 import {
   BAR_HEIGHT,
   BAR_RADIUS,
@@ -14,14 +16,18 @@ import {
   SLOT,
   barWidthFor,
   metaballs,
+  onCapsule,
   svgPath,
   type BarFrame,
 } from "./geometry";
-import { useDockPhysics } from "./useDockPhysics";
+import { useDockPhysics, type DockOptions } from "./useDockPhysics";
+import { useTaskbarVisibility, visibilityState, type VisibilityInputs } from "./useTaskbarVisibility";
 import { AppIcon, StartGlyph } from "./AppIcon";
 import { TrayArea } from "./TrayArea";
 
 const APPS_POLL_MS = 2000;
+/** Height of the reveal strip at the screen's bottom edge, px. */
+const REVEAL_STRIP = 2;
 
 /** Canvas-relative pointer from the Rust hover thread. */
 interface PointerEvent {
@@ -30,9 +36,19 @@ interface PointerEvent {
   y: number;
 }
 
-/** The capsule actually on screen this frame: the hover hit shape. */
-function hitShape(f: BarFrame) {
-  return { x: f.x, y: BAR_TOP + f.offsetY, width: f.width, height: BAR_HEIGHT, radius: BAR_RADIUS };
+/**
+ * The hover region Rust tests the cursor against:
+ * - shown: the capsule on screen plus the gap below it down to the screen
+ *   edge, so moving from the bar to the edge never counts as leaving;
+ * - hidden: a thin strip on the bottom edge within the bar's span.
+ * The water reacts only to the capsule itself (see `onCapsule`).
+ */
+function hitRegion(f: BarFrame, hidden: boolean): IslandRect {
+  if (hidden) {
+    return { x: f.x, y: CANVAS_HEIGHT - REVEAL_STRIP, width: f.width, height: REVEAL_STRIP, radius: 0 };
+  }
+  const top = Math.min(BAR_TOP + f.offsetY, CANVAS_HEIGHT - REVEAL_STRIP);
+  return { x: f.x, y: top, width: f.width, height: CANVAS_HEIGHT - top, radius: BAR_RADIUS };
 }
 
 interface DockItem {
@@ -47,19 +63,71 @@ export function Taskbar() {
   const [glass, setGlass] = useState(false);
   const [apps, setApps] = useState<AppGroup[]>([]);
   const [hovering, setHovering] = useState(false);
-  const taskbarMode = useLive((s) => s.settings?.taskbarMode ?? false);
+  const [pointerInside, setPointerInside] = useState(false);
+  const settings = useLive((s) => s.settings);
+  const taskbarMode = settings?.taskbarMode ?? false;
+  const desktop = useLive((s) => s.desktop);
+  const fullscreen = useLive((s) => s.fullscreen);
+  const locked = useLive((s) => s.menuOpen || s.shellOverlay);
+
+  const options: DockOptions = {
+    water: {
+      enabled: settings?.waterEnabled ?? true,
+      maxDisplacement: settings?.waterMaxDisplacement ?? 3,
+      period: settings?.waterPeriod ?? 0.34,
+      radius: settings?.waterRadius ?? 110,
+      damping: settings?.waterDamping ?? 0.95,
+      cornerSensitivity: settings?.waterCornerSensitivity ?? 0.3,
+    },
+    animations: settings?.animationsEnabled ?? true,
+    slideMs: settings?.taskbarRevealMs ?? 220,
+  };
 
   const items: DockItem[] = [
     { key: "start", label: "Start", kind: "start" },
     ...apps.map((app) => ({ key: app.id, label: app.name, kind: "app" as const, app })),
   ];
 
+  // ---- visibility state machine
+  const inputs: VisibilityInputs = {
+    mode: settings?.taskbarVisibility ?? "smart",
+    desktop,
+    fullscreen,
+    locked,
+    pointerInside,
+    hideDelayMs: settings?.taskbarHideDelayMs ?? 450,
+  };
+  const hidden = useTaskbarVisibility(inputs);
+  const hiddenRef = useRef(hidden);
+  hiddenRef.current = hidden;
+
   const pushShape = useCallback((f: BarFrame) => {
+    frameRef.current = f;
     const { balls, tension } = metaballs(f);
-    ipc.taskbar.setShape(balls, tension, hitShape(f)).catch((e) => console.warn("taskbar shape rejected", e));
+    ipc.taskbar
+      .setShape(balls, tension, hitRegion(f, hiddenRef.current))
+      .catch((e) => console.warn("taskbar shape rejected", e));
   }, []);
 
-  const { frame, setPointer, replayEntrance } = useDockPhysics(items.length, canvasWidth, pushShape);
+  const { frame, setPointer, setHidden, replayEntrance, slideSettled } = useDockPhysics(
+    items.length,
+    canvasWidth,
+    options,
+    pushShape,
+  );
+  const frameRef = useRef(frame);
+
+  useEffect(() => {
+    setHidden(hidden);
+    // The strip/region swap must reach Rust even if no frame follows.
+    ipc.taskbar.setHitRect(hitRegion(frameRef.current, hidden)).catch(console.error);
+  }, [hidden, setHidden]);
+
+  // Report the state for Settings → Diagnostics.
+  const label = visibilityState(inputs, hidden, slideSettled());
+  useEffect(() => {
+    emit("taskbar://visibility", label).catch(() => {});
+  }, [label]);
 
   // Canvas size and glass availability.
   useEffect(() => {
@@ -104,13 +172,13 @@ export function Taskbar() {
   }, [taskbarMode]);
 
   // The ONLY input to the liquid deformation: Rust's hover thread tests the
-  // cursor against the exact capsule on screen and sends enter, every move
-  // and leave on one ordered channel. Webview mouse events are not used:
-  // one queued behind the leave event used to re-arm the wave and freeze it.
+  // cursor against the hover region and sends enter, every move and leave
+  // on one ordered channel. Webview mouse events are not used: one queued
+  // behind the leave event used to re-arm the wave and freeze it.
   //
   // Subscribed ONCE: re-subscribing on layout changes (the app list
   // reorders on every activation) opened an async gap in which a leave
-  // event could be dropped. The layout is read through a ref instead.
+  // event could be dropped. The layout is read through refs instead.
   const restWidth = barWidthFor(items.length * SLOT);
   const restAppsStart = (canvasWidth - restWidth) / 2 + PAD_X;
   const restAppsEnd = restAppsStart + items.length * SLOT;
@@ -118,13 +186,17 @@ export function Taskbar() {
   appsZone.current = { start: restAppsStart, end: restAppsEnd };
   useEffect(() => {
     const unlisten = listen<PointerEvent>("taskbar://hover", ({ payload: p }) => {
-      setHovering(p.inside);
-      if (!p.inside) {
+      setPointerInside(p.inside);
+      // Water only on the glass actually drawn: never from the reveal
+      // strip, the gap below the bar, or a bar still hidden.
+      const glassHit = p.inside && !hiddenRef.current && onCapsule(frameRef.current, p.x, p.y);
+      setHovering(glassHit);
+      if (!glassHit) {
         setPointer(null, false);
         return;
       }
       const { start, end } = appsZone.current;
-      setPointer(p.x, p.x >= start - SLOT / 2 && p.x <= end + SLOT / 2);
+      setPointer(p.x, p.x >= start - SLOT / 2 && p.x <= end + SLOT / 2, true);
     });
     return () => {
       unlisten.then((f) => f());
@@ -132,9 +204,9 @@ export function Taskbar() {
   }, [setPointer]);
 
   // A layout change while resting sends no animation frame: keep the hit
-  // shape in step with the bar anyway.
+  // region in step with the bar anyway.
   useEffect(() => {
-    if (taskbarMode) ipc.taskbar.setHitRect(hitShape(frame)).catch(console.error);
+    if (taskbarMode) ipc.taskbar.setHitRect(hitRegion(frame, hiddenRef.current)).catch(console.error);
     // Only on layout changes; animation frames carry it with the shape.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [taskbarMode, canvasWidth, restWidth]);
@@ -150,6 +222,33 @@ export function Taskbar() {
     return left;
   });
 
+  const activate = (item: DockItem) => {
+    if (item.kind === "start") {
+      ipc.shell.action("start").catch(console.error);
+      return;
+    }
+    const app = item.app;
+    if (!app || app.windows.length === 0) return;
+    // Toggles the app's most recent window: activate it, or minimize it if
+    // it is already in front (see taskbar_activate). Other windows of the
+    // app are reachable from its right-click menu.
+    ipc.taskbar.activate(app.windows[0]).catch(console.error);
+  };
+
+  const contextMenu = (e: React.MouseEvent, item?: DockItem) => {
+    invoke("debug_log", { message: `contextmenu ${item?.key ?? "empty"} @${e.screenX},${e.screenY}` }).catch(() => {});
+    e.preventDefault();
+    e.stopPropagation();
+    if (item?.kind === "start") {
+      ipc.shell.action("power-menu").catch(console.error);
+    } else if (item?.app) {
+      const { id, exe, name, windows } = item.app;
+      openMenu(e.screenX, e.screenY, "app", { id, exe, name, windows });
+    } else {
+      openMenu(e.screenX, e.screenY, "shell");
+    }
+  };
+
   return (
     <div className="taskbar-canvas" data-glass={glass}>
       <svg className="taskbar-shape" width={canvasWidth} height={CANVAS_HEIGHT} aria-hidden>
@@ -164,6 +263,7 @@ export function Taskbar() {
           top: BAR_TOP + frame.offsetY,
           height: BAR_HEIGHT,
         }}
+        onContextMenu={(e) => contextMenu(e)}
       >
         {items.map((item, i) => (
           <button
@@ -171,12 +271,8 @@ export function Taskbar() {
             className="dock-slot"
             style={{ left: slotLefts[i] - frame.x, width: frame.slots[i] }}
             aria-label={item.label}
-            onClick={() => {
-              if (item.app?.windows[0] !== undefined) {
-                ipc.taskbar.activate(item.app.windows[0]).catch(console.error);
-              }
-              // TODO(taskbar): Start opens the Start menu (send the Win key).
-            }}
+            onClick={() => activate(item)}
+            onContextMenu={(e) => contextMenu(e, item)}
           >
             <span
               className="dock-icon"
@@ -184,14 +280,13 @@ export function Taskbar() {
             >
               {item.kind === "start" ? <StartGlyph /> : <AppIcon name={item.label} icon={item.app?.icon ?? null} />}
             </span>
-            {item.kind === "app" && <span className="run-dot" />}
+            {item.kind === "app" && (settings?.taskbarShowIndicators ?? true) && (
+              <span className="run-dot" data-many={(item.app?.windows.length ?? 0) > 1} />
+            )}
           </button>
         ))}
 
-        <div
-          className="taskbar-right"
-          style={{ left: cursor - frame.x + SECTION_GAP }}
-        >
+        <div className="taskbar-right" style={{ left: cursor - frame.x + SECTION_GAP }}>
           <TrayArea />
         </div>
 

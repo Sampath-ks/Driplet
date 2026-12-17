@@ -20,8 +20,8 @@ export const RIGHT_WIDTH = 392; // media + tray + clock + bell, fixed
 export const MAG_AMOUNT = 0.62;
 export const MAG_SIGMA = 60;
 
-// The liquid bump on the top edge.
-export const BUMP_HEIGHT = 18; // how far it rises above the bar at full hover
+// The liquid bump on the top edge: a subtle water swell. Its height is the
+// user's "maximum displacement" (settings.waterMaxDisplacement, 2–4 px).
 export const BUMP_HALF_WIDTH = 120; // ellipse x-extent
 const BUMP_SINK = 15; // how deep it hides inside the bar when "off"
 const BUMP_BOTTOM_INSET = 8; // keep the ellipse off the bar's bottom edge
@@ -38,8 +38,41 @@ export interface BarFrame {
   slots: number[];
   scales: number[];
   bumpX: number;
-  /** 0 … BUMP_HEIGHT */
+  /** 0 to bumpMax, already attenuated near the rounded ends. */
   bumpHeight: number;
+  /** The full-hover height (the sink easing is relative to it). */
+  bumpMax: number;
+  /** Half-width of the swell (settings.waterRadius), px. */
+  bumpRadius: number;
+}
+
+/** Signed distance from (px, py) to a rounded rect: < 0 inside. */
+export function roundedRectDistance(
+  px: number, py: number, x: number, y: number, w: number, h: number, r: number,
+): number {
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  const qx = Math.abs(px - cx) - (w / 2 - r);
+  const qy = Math.abs(py - cy) - (h / 2 - r);
+  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+}
+
+/** True when the point is on the capsule actually drawn this frame. */
+export function onCapsule(f: BarFrame, px: number, py: number): boolean {
+  return roundedRectDistance(px, py, f.x, BAR_TOP + f.offsetY, f.width, BAR_HEIGHT, BAR_RADIUS) <= 0;
+}
+
+/**
+ * Corner attenuation: 1 in the straight middle of the bar, falling towards
+ * `1 - sensitivity` as the swell's centre reaches a rounded end, so the
+ * curved caps barely move (water held by the corner, not bulging out).
+ */
+export function cornerAttenuation(f: BarFrame, x: number, sensitivity: number): number {
+  const fromEnd = Math.min(x - f.x, f.x + f.width - x);
+  const reach = BAR_RADIUS + f.bumpRadius * 0.6;
+  const t = Math.min(1, Math.max(0, (fromEnd - BAR_RADIUS * 0.5) / reach));
+  const eased = t * t * (3 - 2 * t);
+  return 1 - Math.min(1, Math.max(0, sensitivity)) * (1 - eased);
 }
 
 export function barWidthFor(slotsTotal: number): number {
@@ -77,17 +110,17 @@ export function metaballs(f: BarFrame): { balls: Ball[]; tension: number } {
     [x1 - r, cy, r, r, 1, 2],
     [(x0 + x1) / 2, cy, f.width / 2 - r, r, 1, 40],
   ];
-  if (f.bumpHeight > 0.3) {
+  if (f.bumpHeight > 0.05 && f.bumpMax > 0) {
     // Below a full hover the ellipse sinks into the bar instead of
     // shrinking in place, so it fades out with no visible pop. The eased
     // sink keeps the visible rise close to bumpHeight until the very end.
-    const rise = f.bumpHeight - BUMP_SINK * (1 - f.bumpHeight / BUMP_HEIGHT) ** 2;
+    const rise = f.bumpHeight - BUMP_SINK * (1 - Math.min(1, f.bumpHeight / f.bumpMax)) ** 2;
     const halfH = (BAR_HEIGHT - BUMP_BOTTOM_INSET + rise) / 2;
     // Near an end the ellipse narrows to fit inside the bar, so the end
     // itself lifts (like the reference) instead of the wave bulging out
     // sideways past the cap.
     const cx = Math.min(Math.max(f.bumpX, x0 + r), x1 - r);
-    const halfW = Math.min(BUMP_HALF_WIDTH, cx - x0 - BUMP_END_MARGIN, x1 - BUMP_END_MARGIN - cx);
+    const halfW = Math.min(f.bumpRadius, cx - x0 - BUMP_END_MARGIN, x1 - BUMP_END_MARGIN - cx);
     balls.push([cx, bottom - BUMP_BOTTOM_INSET - halfH, halfW, halfH, 1, 2]);
   }
   return { balls, tension: METABALL_TENSION };
@@ -100,7 +133,7 @@ export function svgPath(f: BarFrame): string {
   const r = BAR_RADIUS;
   const x0 = f.x;
   const x1 = f.x + f.width;
-  const sigma = BUMP_HALF_WIDTH * 0.55;
+  const sigma = f.bumpRadius * 0.55;
   const lift = (x: number) => f.bumpHeight * Math.exp(-(((x - f.bumpX) / sigma) ** 2));
 
   // When the wave reaches an end of the bar, that end grows taller with it:

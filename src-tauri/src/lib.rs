@@ -11,7 +11,9 @@ mod island;
 mod settings;
 mod glass_quality;
 mod glasslab;
+mod menu;
 mod screenshot;
+mod settings_window;
 mod taskbar;
 
 use std::sync::Mutex;
@@ -28,6 +30,12 @@ use settings::Settings;
 
 pub struct AppSettings(pub Mutex<Settings>);
 
+/// Factory values, for the per-section and full resets in Settings.
+#[tauri::command]
+fn settings_defaults() -> Settings {
+    Settings::default()
+}
+
 #[tauri::command]
 fn settings_get(state: State<'_, AppSettings>) -> Settings {
     state.0.lock().unwrap().clone()
@@ -36,10 +44,35 @@ fn settings_get(state: State<'_, AppSettings>) -> Settings {
 #[tauri::command]
 fn settings_set(app: AppHandle, state: State<'_, AppSettings>, settings: Settings) -> Result<(), String> {
     settings::save(&settings).map_err(|e| e.to_string())?;
-    *state.0.lock().unwrap() = settings.clone();
+    let previous = std::mem::replace(&mut *state.0.lock().unwrap(), settings.clone());
     glass_quality::apply(&app);
+    screenshot::set_enabled(settings.screenshot_visible);
+    if previous.launch_at_login != settings.launch_at_login {
+        if let Err(error) = settings::apply_launch_at_login(settings.launch_at_login) {
+            eprintln!("[settings] launch at login: {error}");
+        }
+    }
+    if previous.taskbar_mode != settings.taskbar_mode {
+        taskbar::taskbar_set_enabled(app.clone(), settings.taskbar_mode)?;
+    }
+    if previous.island_enabled != settings.island_enabled {
+        island::set_visible(&app, settings.island_enabled);
+    }
     let _ = app.emit("settings://changed", settings);
     Ok(())
+}
+
+/// "Restart Interface" in the context menu: a clean relaunch of Driplet.
+#[tauri::command]
+fn app_restart(app: AppHandle) {
+    taskbar::restore_windows_taskbar();
+    app.restart();
+}
+
+/// "Exit Application" (the Exit event restores the Windows taskbar).
+#[tauri::command]
+fn app_exit(app: AppHandle) {
+    app.exit(0);
 }
 
 /// Frontend errors and debug lines, printed to the dev console.
@@ -72,9 +105,10 @@ fn toggle_taskbar(app: &AppHandle) -> bool {
 fn build_tray(app: &AppHandle, taskbar_mode: bool) -> tauri::Result<()> {
     let taskbar_item =
         CheckMenuItem::with_id(app, "taskbar", "Taskbar mode", true, taskbar_mode, None::<&str>)?;
+    let settings_item = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
     let lab = MenuItem::with_id(app, "glasslab", "Glass Lab…", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Driplet", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&taskbar_item, &lab, &quit])?;
+    let menu = Menu::with_items(app, &[&settings_item, &taskbar_item, &lab, &quit])?;
     let mut tray = TrayIconBuilder::new()
         .tooltip("Driplet")
         .menu(&menu)
@@ -82,6 +116,11 @@ fn build_tray(app: &AppHandle, taskbar_mode: bool) -> tauri::Result<()> {
             "taskbar" => {
                 let on = toggle_taskbar(app);
                 let _ = taskbar_item.set_checked(on);
+            }
+            "settings" => {
+                if let Err(error) = settings_window::open(app, "general") {
+                    eprintln!("[settings] {error}");
+                }
             }
             "glasslab" => {
                 if let Err(error) = glasslab::open(app) {
@@ -119,6 +158,7 @@ pub fn run() {
         .manage(shelf::Shelf::default())
         .manage(reminder_store.clone())
         .manage(glasslab::LabGlass::default())
+        .manage(menu::MenuGlass::default())
         .setup(move |app| {
             let handle = app.handle().clone();
 
@@ -146,7 +186,18 @@ pub fn run() {
             reminders::spawn(handle.clone(), reminder_store);
             glass_quality::spawn(handle.clone());
             island::context::spawn(handle.clone());
+            // `driplet.exe --settings[=section]` opens Settings at launch.
+            if let Some(arg) = std::env::args().find(|a| a == "--settings" || a.starts_with("--settings=")) {
+                let section = arg.strip_prefix("--settings=").unwrap_or("general").to_string();
+                if let Err(error) = settings_window::open(&handle, &section) {
+                    eprintln!("[settings] {error}");
+                }
+            }
+            screenshot::set_enabled(settings.screenshot_visible);
             screenshot::spawn(handle.clone());
+            if !settings.island_enabled {
+                island::set_visible(&handle, false);
+            }
 
             Ok(())
         })
@@ -180,6 +231,17 @@ pub fn run() {
             glasslab::glass_material_driplet,
             glass_quality::glass_quality_status,
             island::context::island_desktop,
+            island::context::shell_overlay,
+            taskbar::shell::shell_action,
+            taskbar::apps::taskbar_window_command,
+            taskbar::apps::taskbar_launch,
+            menu::menu_open,
+            menu::menu_close,
+            settings_window::settings_open,
+            settings_window::settings_close_lens,
+            app_restart,
+            settings_defaults,
+            app_exit,
             media::media_control,
             media::media_seek,
             audio::audio_get_volume,

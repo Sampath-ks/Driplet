@@ -4,7 +4,8 @@ use tauri::{PhysicalPosition, PhysicalSize, WebviewWindow};
 use windows::Win32::{
     Foundation::HWND,
     UI::WindowsAndMessaging::{
-        GetWindowLongPtrW, SetWindowDisplayAffinity, SetWindowLongPtrW, GWL_EXSTYLE,
+        GetForegroundWindow, GetWindowLongPtrW, GetWindowThreadProcessId, IsWindow, SetForegroundWindow,
+        SetWindowDisplayAffinity, SetWindowLongPtrW, GWL_EXSTYLE,
         WDA_EXCLUDEFROMCAPTURE, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
     },
 };
@@ -66,6 +67,51 @@ pub fn apply_host_styles(hwnd: isize) -> windows::core::Result<()> {
         }
         SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)
     }
+}
+
+/// Runs `show` (anything that shows an overlay) without letting Driplet
+/// keep the keyboard focus. Showing can activate an overlay despite
+/// `WS_EX_NOACTIVATE`: hiding the shell taskbar that held the focus hands
+/// it to the next topmost window, and the glass and tao activate on their
+/// own schedule. So the window that had the focus before is remembered and
+/// given it back if, over the next moments, the focus lands on Driplet.
+pub fn without_stealing_focus<T>(show: impl FnOnce() -> T) -> T {
+    let previous = unsafe { GetForegroundWindow() };
+    let previous_addr = previous.0 as isize;
+    let result = show();
+    if previous.0.is_null() || is_own(previous) {
+        return result;
+    }
+    std::thread::spawn(move || {
+        for delay in [0u64, 150, 450, 900] {
+            std::thread::sleep(std::time::Duration::from_millis(delay));
+            let previous = HWND(previous_addr as *mut _);
+            let now = unsafe { GetForegroundWindow() };
+            if is_own(now) && unsafe { IsWindow(previous) }.as_bool() {
+                unsafe {
+                    let _ = SetForegroundWindow(previous);
+                }
+            }
+        }
+    });
+    result
+}
+
+fn is_own(hwnd: HWND) -> bool {
+    if hwnd.0.is_null() {
+        return false;
+    }
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+    // Only Driplet's overlays (tool windows) count as stolen focus: an
+    // ordinary window such as Settings is meant to take it.
+    let ex = unsafe {
+        windows::Win32::UI::WindowsAndMessaging::GetWindowLongPtrW(
+            hwnd,
+            windows::Win32::UI::WindowsAndMessaging::GWL_EXSTYLE,
+        )
+    } as u32;
+    pid == std::process::id() && ex & windows::Win32::UI::WindowsAndMessaging::WS_EX_TOOLWINDOW.0 != 0
 }
 
 /// Click-through on or off, keeping `WS_EX_LAYERED` set.

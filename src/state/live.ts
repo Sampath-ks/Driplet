@@ -33,6 +33,10 @@ interface LiveState {
   fullscreen: boolean;
   /** The desktop is in front (no app window): full island, else the line. */
   desktop: boolean;
+  /** Start, search or another shell flyout is in front. */
+  shellOverlay: boolean;
+  /** Driplet's glass context menu is open. */
+  menuOpen: boolean;
   clipboard: ClipItem[];
   shelf: ShelfItem[];
   reminders: Reminder[];
@@ -54,6 +58,8 @@ export const useLive = create<LiveState>((set) => ({
   stats: null,
   fullscreen: false,
   desktop: true,
+  shellOverlay: false,
+  menuOpen: false,
   clipboard: [],
   shelf: [],
   reminders: [],
