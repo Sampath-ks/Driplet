@@ -1,7 +1,6 @@
 // Driplet's glass context menus: what each one lists, and its size (the
 // opener needs it to size the native window before the page loads).
 
-import { invoke } from "@tauri-apps/api/core";
 import { ipc, type MenuKind } from "@/lib/ipc";
 
 export const MENU_WIDTH = 248;
@@ -72,5 +71,5 @@ export function openMenu(screenX: number, screenY: number, kind: MenuKind, app?:
   const target = app ? JSON.stringify(app) : undefined;
   ipc.menu
     .open(Math.round(screenX), Math.round(screenY), MENU_WIDTH, menuHeight(entries), kind, target)
-    .catch((e) => invoke("debug_log", { message: `menu_open failed: ${e}` }).catch(() => {}));
+    .catch(console.error);
 }

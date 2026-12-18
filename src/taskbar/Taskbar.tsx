@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
-import { invoke } from "@tauri-apps/api/core";
 import { ipc } from "@/lib/ipc";
 import { useLive } from "@/state/live";
 import type { AppGroup, IslandRect } from "@/lib/types";
@@ -16,7 +15,6 @@ import {
   SLOT,
   barWidthFor,
   metaballs,
-  onCapsule,
   svgPath,
   type BarFrame,
 } from "./geometry";
@@ -41,7 +39,7 @@ interface PointerEvent {
  * - shown: the capsule on screen plus the gap below it down to the screen
  *   edge, so moving from the bar to the edge never counts as leaving;
  * - hidden: a thin strip on the bottom edge within the bar's span.
- * The water reacts only to the capsule itself (see `onCapsule`).
+ * The water reacts only to the bar itself, never the strip or the gap.
  */
 function hitRegion(f: BarFrame, hidden: boolean): IslandRect {
   if (hidden) {
@@ -73,7 +71,7 @@ export function Taskbar() {
   const options: DockOptions = {
     water: {
       enabled: settings?.waterEnabled ?? true,
-      maxDisplacement: settings?.waterMaxDisplacement ?? 3,
+      maxDisplacement: settings?.waterMaxDisplacement ?? 18,
       period: settings?.waterPeriod ?? 0.34,
       radius: settings?.waterRadius ?? 110,
       damping: settings?.waterDamping ?? 0.95,
@@ -189,7 +187,12 @@ export function Taskbar() {
       setPointerInside(p.inside);
       // Water only on the glass actually drawn: never from the reveal
       // strip, the gap below the bar, or a bar still hidden.
-      const glassHit = p.inside && !hiddenRef.current && onCapsule(frameRef.current, p.x, p.y);
+      // On the bar's band (its full width, top edge to bottom edge): the
+      // reveal strip and the gap below the bar never start the wave.
+      const f = frameRef.current;
+      const top = BAR_TOP + f.offsetY;
+      const glassHit =
+        p.inside && !hiddenRef.current && p.x >= f.x && p.x <= f.x + f.width && p.y >= top - 2 && p.y <= top + BAR_HEIGHT;
       setHovering(glassHit);
       if (!glassHit) {
         setPointer(null, false);
@@ -236,7 +239,6 @@ export function Taskbar() {
   };
 
   const contextMenu = (e: React.MouseEvent, item?: DockItem) => {
-    invoke("debug_log", { message: `contextmenu ${item?.key ?? "empty"} @${e.screenX},${e.screenY}` }).catch(() => {});
     e.preventDefault();
     e.stopPropagation();
     if (item?.kind === "start") {

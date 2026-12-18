@@ -62,10 +62,59 @@ pub fn apply_host_styles(hwnd: isize) -> windows::core::Result<()> {
         if wanted != ex {
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, wanted);
         }
+        strip_frame(hwnd);
         if capture_debug() {
             return Ok(());
         }
         SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)
+    }
+}
+
+/// Set while a screenshot is being taken with Driplet's overlays in it.
+pub static CAPTURE_HANDOFF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Adds or removes `WS_EX_LAYERED`. A layered host whose content comes only
+/// from its webview is invisible to screenshots except as an opaque dark
+/// fill, so for the length of a capture (glass frozen) it is made a plain
+/// transparent window, which screenshots compose correctly.
+pub fn set_layered(hwnd: HWND, layered: bool) {
+    unsafe {
+        let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        let wanted = if layered {
+            ex | WS_EX_LAYERED.0 as isize
+        } else {
+            ex & !(WS_EX_LAYERED.0 as isize)
+        };
+        if wanted != ex {
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, wanted);
+        }
+    }
+}
+
+/// Removes the caption/frame styles tao keeps on undecorated windows. They
+/// are invisible on screen, but a screenshot of an overlay draws them as a
+/// dark frame with minimize/maximize/close buttons. Overlays are popups.
+pub fn strip_frame(hwnd: HWND) {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, GWL_STYLE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+        WS_CAPTION, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
+    };
+    unsafe {
+        let style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+        let frame = (WS_CAPTION.0 | WS_THICKFRAME.0 | WS_SYSMENU.0 | WS_MINIMIZEBOX.0 | WS_MAXIMIZEBOX.0) as isize;
+        let wanted = (style & !frame) | WS_POPUP.0 as isize;
+        if wanted != style {
+            SetWindowLongPtrW(hwnd, GWL_STYLE, wanted);
+            let _ = SetWindowPos(
+                hwnd,
+                None,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+            );
+        }
     }
 }
 
@@ -132,7 +181,14 @@ pub fn set_host_input(hwnd: isize, click_through: bool, activatable_on_hover: bo
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
         let transparent = WS_EX_TRANSPARENT.0 as isize;
         let no_activate = WS_EX_NOACTIVATE.0 as isize;
-        let mut wanted = ex | WS_EX_LAYERED.0 as isize;
+        // During a screenshot hand-off the hosts are briefly not layered
+        // (see `set_layered`): leave that alone until it ends.
+        let layered = if CAPTURE_HANDOFF.load(std::sync::atomic::Ordering::SeqCst) {
+            0
+        } else {
+            WS_EX_LAYERED.0 as isize
+        };
+        let mut wanted = ex | layered;
         if click_through {
             wanted |= transparent;
         } else {
@@ -147,4 +203,6 @@ pub fn set_host_input(hwnd: isize, click_through: bool, activatable_on_hover: bo
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, wanted);
         }
     }
+    // tao re-applies its styles on show/hide: keep the frame off too.
+    strip_frame(hwnd);
 }

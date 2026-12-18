@@ -297,7 +297,7 @@ function Water({ s, write }: SectionProps) {
     <>
       <Card title="Water deformation" footer="The taskbar's top edge swells gently under the pointer, only while the pointer is on the visible glass.">
         <Toggle label="Enable water" value={s.waterEnabled} onChange={(v) => write({ waterEnabled: v })} />
-        <Range label="Maximum displacement" unit="px" hint="How far the glass swells. 2–4 px reads as water; more starts to look like rubber." min={0} max={8} step={0.25} value={s.waterMaxDisplacement} onChange={(v) => write({ waterMaxDisplacement: v })} />
+        <Range label="Wave height" unit="px" hint="How far the glass swells above the bar" min={0} max={24} step={0.5} value={s.waterMaxDisplacement} onChange={(v) => write({ waterMaxDisplacement: v })} />
         <Range label="Radius" unit="px" hint="How wide the swell spreads around the pointer" min={50} max={220} step={1} value={s.waterRadius} onChange={(v) => write({ waterRadius: v })} />
         <Range label="Speed" unit="s" hint="Spring period: lower follows the pointer faster" min={0.15} max={0.8} step={0.01} value={s.waterPeriod} onChange={(v) => write({ waterPeriod: v })} />
         <Range label="Damping" hint="1 = settles with no wobble; lower ripples a little" min={0.6} max={1.2} step={0.01} value={s.waterDamping} onChange={(v) => write({ waterDamping: v })} />

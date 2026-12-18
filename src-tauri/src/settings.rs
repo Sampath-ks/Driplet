@@ -158,7 +158,7 @@ impl Default for Settings {
             appearance: Appearance::System,
             screenshot_visible: true,
             water_enabled: true,
-            water_max_displacement: 3.0,
+            water_max_displacement: 18.0,
             water_radius: 110.0,
             water_period: 0.34,
             water_damping: 0.95,
