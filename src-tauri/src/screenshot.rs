@@ -38,7 +38,7 @@ use windows::Win32::{
         },
         WindowsAndMessaging::{
             CallNextHookEx, DispatchMessageW, EnumWindows, GetMessageW, GetWindowDisplayAffinity,
-            GetWindowTextW, GetWindowThreadProcessId, SetTimer, SetWindowDisplayAffinity, SetWindowsHookExW, TranslateMessage,
+            GetWindowThreadProcessId, SetTimer, SetWindowDisplayAffinity, SetWindowsHookExW, TranslateMessage,
             UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT, MSG, WDA_EXCLUDEFROMCAPTURE, WDA_NONE,
             WH_KEYBOARD_LL, WM_KEYDOWN, WM_SYSKEYDOWN, WM_TIMER,
         },
@@ -175,15 +175,7 @@ unsafe extern "system" fn collect_own(hwnd: HWND, out: LPARAM) -> BOOL {
     GetWindowThreadProcessId(hwnd, Some(&mut pid));
     if pid == GetCurrentProcessId() {
         let mut affinity = 0u32;
-        // The glass surfaces stay excluded: with their feed paused they
-        // capture as flat dark boxes. Only the UI hosts are handed over.
-        let mut title = [0u16; 64];
-        let len = GetWindowTextW(hwnd, &mut title) as usize;
-        let is_glass = String::from_utf16_lossy(&title[..len]).starts_with("Liquid Glass");
-        if !is_glass
-            && GetWindowDisplayAffinity(hwnd, &mut affinity).is_ok()
-            && affinity == WDA_EXCLUDEFROMCAPTURE.0
-        {
+        if GetWindowDisplayAffinity(hwnd, &mut affinity).is_ok() && affinity == WDA_EXCLUDEFROMCAPTURE.0 {
             (*(out.0 as *mut Vec<isize>)).push(hwnd.0 as isize);
         }
     }
@@ -200,19 +192,11 @@ fn excluded_windows() -> Vec<isize> {
 }
 
 fn set_capturable(windows: &[isize], capturable: bool) -> usize {
-    use crate::island::window::{set_layered, CAPTURE_HANDOFF};
-    use std::sync::atomic::Ordering;
-
     let affinity = if capturable { WDA_NONE } else { WDA_EXCLUDEFROMCAPTURE };
-    if capturable {
-        CAPTURE_HANDOFF.store(true, Ordering::SeqCst);
-    }
-    let count = windows
+    windows
         .iter()
         .filter(|&&hwnd| {
             let hwnd = HWND(hwnd as *mut _);
-            // Not layered while shown to the screenshot (see `set_layered`).
-            set_layered(hwnd, !capturable);
             let ok = unsafe { SetWindowDisplayAffinity(hwnd, affinity) }.is_ok();
             // A window that just became capturable can be composed from a
             // stale (black) surface until it paints again: repaint the
@@ -224,11 +208,7 @@ fn set_capturable(windows: &[isize], capturable: bool) -> usize {
             }
             ok
         })
-        .count();
-    if !capturable {
-        CAPTURE_HANDOFF.store(false, Ordering::SeqCst);
-    }
-    count
+        .count()
 }
 
 fn freeze_glass(app: &AppHandle, frozen: bool) {

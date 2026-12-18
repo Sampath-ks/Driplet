@@ -70,31 +70,18 @@ pub fn apply_host_styles(hwnd: isize) -> windows::core::Result<()> {
     }
 }
 
-/// Set while a screenshot is being taken with Driplet's overlays in it.
-pub static CAPTURE_HANDOFF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// Adds or removes `WS_EX_LAYERED`. A layered host whose content comes only
-/// from its webview is invisible to screenshots except as an opaque dark
-/// fill, so for the length of a capture (glass frozen) it is made a plain
-/// transparent window, which screenshots compose correctly.
-pub fn set_layered(hwnd: HWND, layered: bool) {
-    unsafe {
-        let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-        let wanted = if layered {
-            ex | WS_EX_LAYERED.0 as isize
-        } else {
-            ex & !(WS_EX_LAYERED.0 as isize)
-        };
-        if wanted != ex {
-            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, wanted);
-        }
-    }
-}
-
-/// Removes the caption/frame styles tao keeps on undecorated windows. They
-/// are invisible on screen, but a screenshot of an overlay draws them as a
-/// dark frame with minimize/maximize/close buttons. Overlays are popups.
+/// Removes the caption/frame styles tao keeps on undecorated windows.
+///
+/// On Windows 11 build 26300, DWM can paint a blur-behind window that has
+/// WS_CAPTION/WS_THICKFRAME as an opaque dark frame with minimize/maximize/
+/// close buttons (screenshots of the overlays showed it). Overlays are
+/// popups, so the frame goes, and tao's transparency (blur-behind with an
+/// empty region) is applied again, since DWM does not restore it on its own.
 pub fn strip_frame(hwnd: HWND) {
+    use windows::Win32::Graphics::{
+        Dwm::{DwmEnableBlurBehindWindow, DWM_BB_BLURREGION, DWM_BB_ENABLE, DWM_BLURBEHIND},
+        Gdi::{CreateRectRgn, DeleteObject},
+    };
     use windows::Win32::UI::WindowsAndMessaging::{
         SetWindowPos, GWL_STYLE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
         WS_CAPTION, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
@@ -114,6 +101,16 @@ pub fn strip_frame(hwnd: HWND) {
                 0,
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
             );
+            // Same call tao makes on create for `transparent: true`.
+            let region = CreateRectRgn(0, 0, -1, -1);
+            let blur = DWM_BLURBEHIND {
+                dwFlags: DWM_BB_ENABLE | DWM_BB_BLURREGION,
+                fEnable: true.into(),
+                hRgnBlur: region,
+                fTransitionOnMaximized: false.into(),
+            };
+            let _ = DwmEnableBlurBehindWindow(hwnd, &blur);
+            let _ = DeleteObject(region);
         }
     }
 }
@@ -181,14 +178,7 @@ pub fn set_host_input(hwnd: isize, click_through: bool, activatable_on_hover: bo
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
         let transparent = WS_EX_TRANSPARENT.0 as isize;
         let no_activate = WS_EX_NOACTIVATE.0 as isize;
-        // During a screenshot hand-off the hosts are briefly not layered
-        // (see `set_layered`): leave that alone until it ends.
-        let layered = if CAPTURE_HANDOFF.load(std::sync::atomic::Ordering::SeqCst) {
-            0
-        } else {
-            WS_EX_LAYERED.0 as isize
-        };
-        let mut wanted = ex | layered;
+        let mut wanted = ex | WS_EX_LAYERED.0 as isize;
         if click_through {
             wanted |= transparent;
         } else {
