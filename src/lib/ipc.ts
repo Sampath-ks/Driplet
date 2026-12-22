@@ -9,6 +9,7 @@ import type {
   GlassQualityStatus,
   IslandInfo,
   IslandRect,
+  Pin,
   RectTransition,
   Reminder,
   Repeat,
@@ -49,10 +50,25 @@ export const ipc = {
     setHitRect: (rect: IslandRect) => invoke<void>("taskbar_set_hit_rect", { rect }),
     setEnabled: (enabled: boolean) => invoke<void>("taskbar_set_enabled", { enabled }),
     apps: () => invoke<AppGroup[]>("taskbar_apps"),
+    /** Pins in order (with their windows when running), then unpinned running apps. */
+    items: () => invoke<AppGroup[]>("taskbar_items"),
     activate: (hwnd: number) => invoke<void>("taskbar_activate", { hwnd }),
     launch: (id: string, exe: string) => invoke<void>("taskbar_launch", { id, exe }),
     windowCommand: (hwnd: number, command: WindowCommand) =>
       invoke<void>("taskbar_window_command", { hwnd, command }),
+  },
+
+  /** Driplet's pinned apps (src-tauri/src/taskbar/pins.rs). Changes emit `pins://changed`. */
+  pins: {
+    list: () => invoke<Pin[]>("pins_list"),
+    pin: (request: { name: string; aumid: string | null; exe: string | null; at?: number }) =>
+      invoke<void>("pins_pin", { request: { at: null, ...request } }),
+    unpin: (id: string) => invoke<void>("pins_unpin", { id }),
+    reorder: (ids: string[]) => invoke<void>("pins_reorder", { ids }),
+    importWindows: () => invoke<number>("pins_import"),
+    restoreWindows: () => invoke<number>("pins_restore_windows"),
+    launch: (id: string) => invoke<void>("pins_launch", { id }),
+    addFile: () => invoke<string | null>("pins_add_file"),
   },
 
   /** Native shell surfaces (Start, Quick Settings, Notification Center…). */

@@ -7,6 +7,7 @@
 
 pub mod apps;
 mod icons;
+pub mod pins;
 pub mod shell;
 
 use std::sync::{atomic::AtomicBool, Arc, Mutex};

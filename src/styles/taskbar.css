@@ -76,6 +76,75 @@
   height: 3px;
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.7);
+  animation: run-dot-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+@keyframes run-dot-in {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+}
+
+/* Press: a small give under the finger, released with a spring-like ease. */
+.app-icon-img,
+.letter-tile {
+  transition: transform 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2), opacity 200ms ease;
+}
+.dock-slot:active .app-icon-img,
+.dock-slot:active .letter-tile {
+  transform: scale(0.88);
+  transition-duration: 90ms;
+}
+
+/* Drag to reorder pins: the others glide into place, the dragged one rides
+   above them under the pointer. */
+.taskbar-content[data-reordering="true"] .dock-slot {
+  transition: left 200ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.dock-slot[data-dragging="true"] {
+  z-index: 2;
+  transition: none !important;
+}
+.dock-slot[data-dragging="true"] .app-icon-img {
+  transform: scale(1.08) translateY(-4px);
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35));
+}
+
+/* A pin whose app is gone stays (so it can be unpinned), dimmed. */
+.dock-slot[data-unavailable="true"] .app-icon-img,
+.dock-slot[data-unavailable="true"] .letter-tile {
+  opacity: 0.4;
+  filter: grayscale(1);
+}
+
+/* Launching a closed pin: one soft pulse and a breathing dot until the
+   first window appears. */
+.dock-slot[data-launching="true"] .app-icon-img,
+.dock-slot[data-launching="true"] .letter-tile {
+  animation: launch-pulse 520ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.dock-slot[data-launching="true"] .run-dot {
+  animation: launch-dot 900ms ease-in-out infinite alternate;
+}
+
+@keyframes launch-pulse {
+  40% {
+    transform: scale(0.86);
+  }
+}
+@keyframes launch-dot {
+  to {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .run-dot,
+  .dock-slot[data-launching="true"] .app-icon-img,
+  .dock-slot[data-launching="true"] .run-dot {
+    animation: none;
+  }
 }
 
 .dock-tooltip {

@@ -20,7 +20,8 @@ export function Island() {
 
   const theme = glass && settings?.theme === "liquid-glass" ? "liquid-glass" : (settings?.theme ?? "black");
   // Over a fullscreen game the idle island steps aside entirely.
-  const hidden = fullscreen && (mode === "compact" || mode === "line");
+  const hidden =
+    (settings?.hideInFullscreen ?? true) && fullscreen && (mode === "compact" || mode === "line");
 
   return (
     <div

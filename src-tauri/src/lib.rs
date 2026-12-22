@@ -16,14 +16,11 @@ mod popup_hook;
 mod screenshot;
 mod settings_window;
 mod taskbar;
+mod tray;
 
 use std::sync::Mutex;
 
-use tauri::{
-    menu::{CheckMenuItem, Menu, MenuItem},
-    tray::TrayIconBuilder,
-    AppHandle, DragDropEvent, Emitter, Manager, State, WindowEvent,
-};
+use tauri::{AppHandle, DragDropEvent, Emitter, Manager, State, WindowEvent};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 use features::{audio, clipboard, media, mic_monitor, reminders, shelf, system_stats};
@@ -43,10 +40,16 @@ fn settings_get(state: State<'_, AppSettings>) -> Settings {
 }
 
 #[tauri::command]
-fn settings_set(app: AppHandle, state: State<'_, AppSettings>, settings: Settings) -> Result<(), String> {
+fn settings_set(app: AppHandle, settings: Settings) -> Result<(), String> {
+    apply_settings(&app, settings)
+}
+
+/// Saves new settings and applies whatever changed. Settings, the tray menu
+/// and the context menus all go through here.
+pub fn apply_settings(app: &AppHandle, settings: Settings) -> Result<(), String> {
     settings::save(&settings).map_err(|e| e.to_string())?;
-    let previous = std::mem::replace(&mut *state.0.lock().unwrap(), settings.clone());
-    glass_quality::apply(&app);
+    let previous = std::mem::replace(&mut *app.state::<AppSettings>().0.lock().unwrap(), settings.clone());
+    glass_quality::apply(app);
     screenshot::set_enabled(settings.screenshot_visible);
     if previous.launch_at_login != settings.launch_at_login {
         if let Err(error) = settings::apply_launch_at_login(settings.launch_at_login) {
@@ -57,8 +60,9 @@ fn settings_set(app: AppHandle, state: State<'_, AppSettings>, settings: Setting
         taskbar::taskbar_set_enabled(app.clone(), settings.taskbar_mode)?;
     }
     if previous.island_enabled != settings.island_enabled {
-        island::set_visible(&app, settings.island_enabled);
+        island::set_visible(app, settings.island_enabled);
     }
+    tray::sync(app, &settings);
     let _ = app.emit("settings://changed", settings);
     Ok(())
 }
@@ -85,57 +89,6 @@ fn debug_log(window: tauri::WebviewWindow, message: String) {
 fn mic_shortcut() -> Shortcut {
     // TODO(settings): parse `Settings::mic_mute_hotkey` instead.
     Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyM)
-}
-
-/// Flips taskbar mode, persists it and tells every window.
-fn toggle_taskbar(app: &AppHandle) -> bool {
-    let state = app.state::<AppSettings>();
-    let settings = {
-        let mut current = state.0.lock().unwrap();
-        current.taskbar_mode = !current.taskbar_mode;
-        current.clone()
-    };
-    if let Err(error) = settings::save(&settings) {
-        log::warn!("could not save settings: {error}");
-    }
-    let _ = taskbar::taskbar_set_enabled(app.clone(), settings.taskbar_mode);
-    let _ = app.emit("settings://changed", &settings);
-    settings.taskbar_mode
-}
-
-fn build_tray(app: &AppHandle, taskbar_mode: bool) -> tauri::Result<()> {
-    let taskbar_item =
-        CheckMenuItem::with_id(app, "taskbar", "Taskbar mode", true, taskbar_mode, None::<&str>)?;
-    let settings_item = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
-    let lab = MenuItem::with_id(app, "glasslab", "Glass Lab…", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit Driplet", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&settings_item, &taskbar_item, &lab, &quit])?;
-    let mut tray = TrayIconBuilder::new()
-        .tooltip("Driplet")
-        .menu(&menu)
-        .on_menu_event(move |app, event| match event.id().as_ref() {
-            "taskbar" => {
-                let on = toggle_taskbar(app);
-                let _ = taskbar_item.set_checked(on);
-            }
-            "settings" => {
-                if let Err(error) = settings_window::open(app, "general") {
-                    eprintln!("[settings] {error}");
-                }
-            }
-            "glasslab" => {
-                if let Err(error) = glasslab::open(app) {
-                    log::warn!("glass lab: {error}");
-                }
-            }
-            "quit" => app.exit(0),
-            _ => {}
-        });
-    if let Some(icon) = app.default_window_icon() {
-        tray = tray.icon(icon.clone());
-    }
-    tray.build(app)?;
-    Ok(())
 }
 
 pub fn run() {
@@ -168,9 +121,11 @@ pub fn run() {
 
             // Before any glass exists, so the first surface already uses it.
             glasslab::seed_material();
+            // Reads shortcuts through COM, which the event loop has set up by now.
+            app.manage(taskbar::pins::load());
             island::setup(&handle, &settings)?;
             taskbar::setup(&handle, settings.taskbar_mode)?;
-            build_tray(&handle, settings.taskbar_mode)?;
+            tray::build(&handle, &settings)?;
             // Development shortcut: `DRIPLET_OPEN_GLASSLAB=1` opens the lab at start.
             if std::env::var_os("DRIPLET_OPEN_GLASSLAB").is_some_and(|v| v == "1") {
                 if let Err(error) = glasslab::open(&handle) {
@@ -239,6 +194,15 @@ pub fn run() {
             taskbar::shell::shell_action,
             taskbar::apps::taskbar_window_command,
             taskbar::apps::taskbar_launch,
+            taskbar::apps::taskbar_items,
+            taskbar::pins::pins_list,
+            taskbar::pins::pins_pin,
+            taskbar::pins::pins_unpin,
+            taskbar::pins::pins_reorder,
+            taskbar::pins::pins_import,
+            taskbar::pins::pins_restore_windows,
+            taskbar::pins::pins_launch,
+            taskbar::pins::pins_add_file,
             menu::menu_open,
             menu::menu_close,
             settings_window::settings_open,

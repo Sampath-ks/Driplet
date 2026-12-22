@@ -334,3 +334,57 @@ span.settings-chip[aria-pressed="false"] {
 .settings-row .lab-fps canvas {
   width: 180px;
 }
+
+/* ---------------------------------------------------------- pinned apps */
+
+.pin-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  animation: pin-row-in 240ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.pin-row-icon {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex: none;
+}
+.pin-row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pin-row-name em {
+  opacity: 0.6;
+  font-style: normal;
+}
+.pin-row[data-unavailable="true"] .pin-row-icon {
+  opacity: 0.4;
+  filter: grayscale(1);
+}
+.pin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+}
+.pin-note {
+  margin: 0;
+  padding: 0 12px 10px;
+  opacity: 0.7;
+  font-size: 12px;
+}
+@keyframes pin-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pin-row {
+    animation: none;
+  }
+}

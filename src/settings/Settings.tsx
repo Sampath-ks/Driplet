@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { ipc, type SettingsSection } from "@/lib/ipc";
-import type { GlassMaterial, GlassQualityStatus, Settings } from "@/lib/types";
+import type { AppGroup, GlassMaterial, GlassQualityStatus, Settings } from "@/lib/types";
 import { useLive } from "@/state/live";
 import { GROUPS, NAMED_PRESETS, fromHex, matchesPreset, toHex } from "@/glasslab/material";
 import { Gradient, MediaTile, MovingShapes, ScrollingText } from "@/glasslab/TestStage";
@@ -31,7 +31,7 @@ const SECTION_KEYS: Partial<Record<SettingsSection, (keyof Settings)[]>> = {
   ],
   island: [
     "compactWidth", "compactHeight", "cornerRadius", "lineWidth", "lineThickness", "expandedWidth",
-    "expandedHeight", "expandedRadius", "hoverOpenDelayMs", "hoverOnly", "islandAppAware", "lyricsEnabled",
+    "expandedHeight", "expandedRadius", "hoverOpenDelayMs", "hoverOnly", "islandAppAware", "hideInFullscreen", "lyricsEnabled",
     "gameStripEnabled",
   ],
   performance: ["glassQuality", "showDiagnostics"],
@@ -326,6 +326,7 @@ function TaskbarSection({ s, write }: SectionProps) {
         <Range label="Hide delay" unit="ms" min={0} max={2000} step={10} value={s.taskbarHideDelayMs} onChange={(v) => write({ taskbarHideDelayMs: v })} />
         <Range label="Slide duration" unit="ms" hint="Reveal and hide animation" min={120} max={500} step={5} value={s.taskbarRevealMs} onChange={(v) => write({ taskbarRevealMs: v })} />
       </Card>
+      <PinnedApps />
       <Card title="Show">
         <Toggle label="System tray" hint="Hidden icons, language, Wi-Fi, volume and battery" value={s.taskbarShowTray} onChange={(v) => write({ taskbarShowTray: v })} />
         <Toggle label="Media controls" value={s.taskbarShowMedia} onChange={(v) => write({ taskbarShowMedia: v })} />
@@ -343,6 +344,92 @@ function TaskbarSection({ s, write }: SectionProps) {
   );
 }
 
+/** The taskbar's pins: order, unpin, add, import from Windows. Pins also
+ *  change from the taskbar itself (drag, right-click), so the list follows
+ *  `pins://changed`. */
+function PinnedApps() {
+  const [pins, setPins] = useState<AppGroup[]>([]);
+  const [note, setNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    const load = () =>
+      ipc.taskbar
+        .items()
+        .then((items) => setPins(items.filter((i) => i.pinId)))
+        .catch(console.error);
+    load();
+    const unlisten = listen("pins://changed", load);
+    return () => {
+      unlisten.then((f) => f());
+    };
+  }, []);
+
+  const move = (index: number, by: number) => {
+    const ids = pins.map((p) => p.id);
+    const [id] = ids.splice(index, 1);
+    ids.splice(index + by, 0, id);
+    ipc.pins.reorder(ids).catch(console.error);
+  };
+  const report = <T,>(p: Promise<T>, done: (v: T) => string) =>
+    p.then((v) => setNote(done(v))).catch((e) => setNote(String(e)));
+
+  return (
+    <Card
+      title="Pinned apps"
+      footer="Pins stay on the bar while the app is closed. Drag icons on the taskbar to reorder, or right-click an app to pin or unpin it. Driplet reads your Windows taskbar pins but never changes them."
+    >
+      {pins.length === 0 && (
+        <Row label="No pinned apps" hint="Pin a running app from its right-click menu, or add one below.">
+          <span />
+        </Row>
+      )}
+      {pins.map((pin, i) => (
+        <div key={pin.id} className="pin-row" data-unavailable={!pin.available}>
+          {pin.icon ? <img src={pin.icon} alt="" className="pin-row-icon" /> : <span className="pin-row-icon" />}
+          <span className="pin-row-name">
+            {pin.name}
+            {!pin.available && <em> (not installed)</em>}
+          </span>
+          <button className="settings-btn" aria-label={`Move ${pin.name} left`} disabled={i === 0} onClick={() => move(i, -1)}>
+            Earlier
+          </button>
+          <button
+            className="settings-btn"
+            aria-label={`Move ${pin.name} right`}
+            disabled={i === pins.length - 1}
+            onClick={() => move(i, 1)}
+          >
+            Later
+          </button>
+          <button className="settings-btn" onClick={() => pin.pinId && ipc.pins.unpin(pin.pinId).catch(console.error)}>
+            Unpin
+          </button>
+        </div>
+      ))}
+      <div className="pin-actions">
+        <button className="settings-btn" onClick={() => report(ipc.pins.addFile(), (name) => (name ? `Pinned ${name}` : ""))}>
+          Pin an app…
+        </button>
+        <button
+          className="settings-btn"
+          onClick={() =>
+            report(ipc.pins.importWindows(), (n) => (n ? `Imported ${n} pins from Windows` : "Every Windows pin is already here"))
+          }
+        >
+          Import Windows pins
+        </button>
+        <button
+          className="settings-btn"
+          onClick={() => report(ipc.pins.restoreWindows(), (n) => `Reset to your ${n} Windows taskbar pins`)}
+        >
+          Reset to Windows pins
+        </button>
+      </div>
+      {note && <p className="pin-note">{note}</p>}
+    </Card>
+  );
+}
+
 // ----------------------------------------------------------- Dynamic Island
 
 function IslandSection({ s, write }: SectionProps) {
@@ -350,6 +437,7 @@ function IslandSection({ s, write }: SectionProps) {
     <>
       <Card title="Behaviour">
         <Toggle label="App-aware collapse" hint="Shrink to a thin line while an app is in front" value={s.islandAppAware} onChange={(v) => write({ islandAppAware: v })} />
+        <Toggle label="Hide in fullscreen apps and games" hint="The island and the taskbar step aside over fullscreen video and games" value={s.hideInFullscreen} onChange={(v) => write({ hideInFullscreen: v })} />
         <Toggle label="Open on hover only" value={s.hoverOnly} onChange={(v) => write({ hoverOnly: v })} />
         <Range label="Hover delay" unit="ms" min={0} max={800} step={10} value={s.hoverOpenDelayMs} onChange={(v) => write({ hoverOpenDelayMs: v })} />
       </Card>

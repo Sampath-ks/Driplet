@@ -58,6 +58,7 @@ export function useBackendSync() {
       });
     });
     on<Stats>("stats://update", (stats) => set({ stats }));
+    on<string>("island://open", (openTab) => set({ openTab }));
     on<boolean>("game://fullscreen", (fullscreen) => set({ fullscreen }));
     on<boolean>("island://desktop", (desktop) => set({ desktop }));
     on<boolean>("shell://overlay", (shellOverlay) => set({ shellOverlay }));

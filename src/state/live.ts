@@ -41,6 +41,8 @@ interface LiveState {
   shelf: ShelfItem[];
   reminders: Reminder[];
   alert: Alert | null;
+  /** A tab the tray asked the island to open on ("island://open"). */
+  openTab: string | null;
   set: (patch: Partial<LiveState>) => void;
   showAlert: (alert: Alert) => void;
   clearAlert: () => void;
@@ -64,6 +66,7 @@ export const useLive = create<LiveState>((set) => ({
   shelf: [],
   reminders: [],
   alert: null,
+  openTab: null,
   set: (patch) => set(patch),
   showAlert: (alert) => set({ alert }),
   clearAlert: () => set({ alert: null }),

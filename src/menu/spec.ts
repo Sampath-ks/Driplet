@@ -20,6 +20,9 @@ export interface AppTarget {
   exe: string;
   name: string;
   windows: number[];
+  aumid: string | null;
+  /** Set when the app is pinned. */
+  pinId: string | null;
 }
 
 const sep = { kind: "separator" } as const;
@@ -28,17 +31,24 @@ const item = (id: string, label: string, extra: Partial<MenuEntry> = {}): MenuEn
 
 export function menuEntries(kind: MenuKind, app?: AppTarget): MenuEntry[] {
   if (kind === "app" && app) {
+    const running = app.windows.length > 0;
     const many = app.windows.length > 1;
-    return [
+    const entries: MenuEntry[] = [
       { kind: "header", label: app.name },
-      item("app-new", "New window"),
-      sep,
-      item("app-restore", many ? "Restore all windows" : "Restore"),
-      item("app-minimize", many ? "Minimize all windows" : "Minimize"),
-      item("app-maximize", "Maximize"),
-      sep,
-      item("app-close", many ? "Close all windows" : "Close window", { danger: true }),
+      running ? item("app-new", "New window") : item("app-open", "Open"),
+      app.pinId ? item("app-unpin", "Unpin from taskbar") : item("app-pin", "Pin to taskbar"),
     ];
+    if (running) {
+      entries.push(
+        sep,
+        item("app-restore", many ? "Restore all windows" : "Restore"),
+        item("app-minimize", many ? "Minimize all windows" : "Minimize"),
+        item("app-maximize", "Maximize"),
+        sep,
+        item("app-close", many ? "Close all windows" : "Close window", { danger: true }),
+      );
+    }
+    return entries;
   }
   return [
     item("open-settings", "Open Settings"),
@@ -46,6 +56,9 @@ export function menuEntries(kind: MenuKind, app?: AppTarget): MenuEntry[] {
     item("taskbar", "Taskbar Settings"),
     item("island", "Dynamic Island Settings"),
     item("performance", "Performance Settings"),
+    sep,
+    item("pin-file", "Pin an App…"),
+    item("pin-import", "Import Windows Taskbar Pins"),
     sep,
     item("theme", "Change Theme"),
     item("reset-appearance", "Reset Appearance"),

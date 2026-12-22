@@ -36,6 +36,10 @@ async function run(id: string) {
       const settings = useLive.getState().settings ?? (await ipc.settings.get());
       return ipc.settings.set({ ...settings, theme: "liquid-glass", appearance: "system" });
     }
+    case "pin-file":
+      return ipc.pins.addFile();
+    case "pin-import":
+      return ipc.pins.importWindows();
     case "restart":
       return ipc.app.restart();
     case "exit":
@@ -43,8 +47,14 @@ async function run(id: string) {
   }
   if (!app) return;
   switch (id) {
+    case "app-open":
     case "app-new":
-      return ipc.taskbar.launch(app.id, app.exe);
+      // A pin starts through its own shortcut (arguments, profile, icon).
+      return app.pinId ? ipc.pins.launch(app.pinId) : ipc.taskbar.launch(app.id, app.exe);
+    case "app-pin":
+      return ipc.pins.pin({ name: app.name, aumid: app.aumid, exe: app.exe || null });
+    case "app-unpin":
+      return app.pinId ? ipc.pins.unpin(app.pinId) : undefined;
     case "app-restore":
     case "app-minimize":
     case "app-maximize":

@@ -106,6 +106,8 @@ pub struct Settings {
     // ---- Island
     /// Collapse to the thin line while an app is in front.
     pub island_app_aware: bool,
+    /// Step aside (island and taskbar) while a fullscreen app or game runs.
+    pub hide_in_fullscreen: bool,
 
     // ---- Performance
     pub show_diagnostics: bool,
@@ -173,6 +175,7 @@ impl Default for Settings {
             taskbar_show_clock: true,
             taskbar_show_indicators: true,
             island_app_aware: true,
+            hide_in_fullscreen: true,
             show_diagnostics: false,
         }
     }

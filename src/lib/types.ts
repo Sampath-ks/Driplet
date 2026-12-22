@@ -50,6 +50,8 @@ export interface Settings {
   taskbarShowIndicators: boolean;
   // Island
   islandAppAware: boolean;
+  /** Island and taskbar step aside over fullscreen apps and games. */
+  hideInFullscreen: boolean;
   // Performance
   showDiagnostics: boolean;
 }
@@ -148,7 +150,21 @@ export interface AppGroup {
   /** PNG data URL from the shell, when available. */
   icon: string | null;
   title: string;
+  /** Empty for a pinned app that is closed. */
   windows: number[];
+  aumid: string | null;
+  /** Set when the app is pinned: it stays on the bar while closed. */
+  pinId: string | null;
+  /** False for a pinned app that is no longer installed. */
+  available: boolean;
+}
+
+export interface Pin {
+  id: string;
+  name: string;
+  aumid: string | null;
+  exe: string | null;
+  shortcut: string | null;
 }
 
 /** The shared liquid-glass material (`%LOCALAPPDATA%\LiquidGlass\material.json`). */

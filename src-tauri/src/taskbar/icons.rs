@@ -39,7 +39,7 @@ use windows::{
 const ICON_PX: i32 = 64;
 
 /// `PKEY_AppUserModel_ID`.
-const PKEY_APP_USER_MODEL_ID: PROPERTYKEY = PROPERTYKEY {
+pub const PKEY_APP_USER_MODEL_ID: PROPERTYKEY = PROPERTYKEY {
     fmtid: GUID::from_u128(0x9F4C2855_9F79_4B39_A8D0_E1D42DE1D5F3),
     pid: 5,
 };
@@ -74,6 +74,28 @@ pub fn identity(app_id: Option<&str>, exe: &str) -> Identity {
         return hit.clone();
     }
     let found = resolve(app_id, exe);
+    cache().lock().unwrap().insert(key, found.clone());
+    found
+}
+
+/// Icon and name for a pin: its own shortcut's icon when it has one (custom
+/// icons, browser profiles), else the app's.
+pub fn pin_identity(pin: &super::pins::Pin) -> Identity {
+    let key = format!("pin:{}:{}", pin.id, pin.shortcut.as_deref().unwrap_or(""));
+    if let Some(hit) = cache().lock().unwrap().get(&key) {
+        return hit.clone();
+    }
+    let from_shortcut = pin
+        .shortcut
+        .as_deref()
+        .and_then(shell_item)
+        .and_then(|item| render_icon(&item))
+        .map(|icon| Identity { name: Some(pin.name.clone()), icon: Some(icon) });
+    let found = from_shortcut.unwrap_or_else(|| {
+        let mut identity = resolve(pin.aumid.as_deref(), pin.exe.as_deref().unwrap_or(""));
+        identity.name = Some(pin.name.clone());
+        identity
+    });
     cache().lock().unwrap().insert(key, found.clone());
     found
 }

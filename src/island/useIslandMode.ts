@@ -11,6 +11,8 @@ import type { IslandMode } from "./geometry";
 
 const LEAVE_GRACE_MS = 280;
 const PEEK_MS = 2600;
+/** An island opened from the tray closes on its own if never hovered. */
+const TRAY_OPEN_MS = 8000;
 
 export function useIslandMode(): IslandMode {
   const [hovering, setHovering] = useState(false);
@@ -23,6 +25,25 @@ export function useIslandMode(): IslandMode {
   const menuOpen = useLive((s) => s.menuOpen);
   const delay = useLive((s) => s.settings?.hoverOpenDelayMs ?? 120);
   const timer = useRef<number | undefined>(undefined);
+  const openTab = useLive((s) => s.openTab);
+  const set = useLive((s) => s.set);
+  const visited = useRef(false);
+
+  // Opened from the tray: stay open until the pointer has been in and left,
+  // or for a few seconds if it never comes.
+  useEffect(() => {
+    if (!openTab) return;
+    visited.current = false;
+    const t = window.setTimeout(() => {
+      if (!visited.current) set({ openTab: null });
+    }, TRAY_OPEN_MS);
+    return () => window.clearTimeout(t);
+  }, [openTab, set]);
+  useEffect(() => {
+    if (!openTab) return;
+    if (hovering) visited.current = true;
+    else if (visited.current) set({ openTab: null });
+  }, [hovering, openTab, set]);
 
   useEffect(() => {
     const unlisten = listen<boolean>("island://hover", (e) => setHovering(e.payload));
@@ -48,7 +69,7 @@ export function useIslandMode(): IslandMode {
     return () => window.clearTimeout(t);
   }, [alert, clearAlert]);
 
-  if (open) return "expanded";
+  if (open || openTab) return "expanded";
   if (alert) return "peek";
   // With an app in front the idle island shrinks to a thin line; hovering
   // it still opens the full island above.

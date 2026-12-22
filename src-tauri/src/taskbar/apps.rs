@@ -34,9 +34,14 @@ pub struct AppGroup {
     pub icon: Option<String>,
     /// Title of the most recent window.
     pub title: String,
-    /// Window handles, most recent first.
+    /// Window handles, most recent first. Empty for a pin that is closed.
     pub windows: Vec<isize>,
-    // TODO(taskbar): pinned apps.
+    /// The windows' AppUserModelID, when they carry one.
+    pub aumid: Option<String>,
+    /// Pinned: the pin's id. Stays on the bar while the app is closed.
+    pub pin_id: Option<String>,
+    /// False for a pinned app that is no longer installed.
+    pub available: bool,
 }
 
 struct RawWindow {
@@ -128,11 +133,71 @@ pub fn taskbar_apps() -> Vec<AppGroup> {
                 exe: w.exe.clone(),
                 title: w.title.clone(),
                 windows: Vec::new(),
+                aumid: w.app_id.clone(),
+                pin_id: None,
+                available: true,
             }
         });
         group.windows.push(w.hwnd.0 as isize);
     }
     order.into_iter().filter_map(|id| groups.remove(&id)).collect()
+}
+
+/// Whether a running group is this pin's app: same AppUserModelID, or the
+/// same executable when the windows carry no id of their own (an id that
+/// differs means another app on the same exe, a web app in a browser say).
+fn pin_matches(pin: &super::pins::Pin, group: &AppGroup) -> bool {
+    if pin.aumid.is_some() && pin.aumid == group.aumid {
+        return true;
+    }
+    let same_exe = pin.exe.as_deref().is_some_and(|exe| exe.eq_ignore_ascii_case(&group.exe));
+    same_exe && (group.aumid.is_none() || pin.aumid.is_none())
+}
+
+/// What the taskbar shows: the pins in their order (with their windows when
+/// running), then the running apps that are not pinned. A pinned app that
+/// is running appears once.
+#[tauri::command]
+pub fn taskbar_items(pins: tauri::State<'_, super::pins::Pins>) -> Vec<AppGroup> {
+    let mut running = taskbar_apps();
+    let pins = pins.0.lock().unwrap().clone();
+    let mut items = Vec::with_capacity(pins.len() + running.len());
+    for pin in &pins {
+        let identity = super::icons::pin_identity(pin);
+        let mut item = AppGroup {
+            id: pin.id.clone(),
+            exe: pin.exe.clone().unwrap_or_default(),
+            name: pin.name.clone(),
+            icon: identity.icon,
+            title: String::new(),
+            windows: Vec::new(),
+            aumid: pin.aumid.clone(),
+            pin_id: Some(pin.id.clone()),
+            available: super::pins::available(pin),
+        };
+        let mut i = 0;
+        while i < running.len() {
+            if pin_matches(pin, &running[i]) {
+                let group = running.remove(i);
+                if item.title.is_empty() {
+                    item.title = group.title;
+                }
+                if item.exe.is_empty() {
+                    item.exe = group.exe;
+                }
+                if item.icon.is_none() {
+                    item.icon = group.icon;
+                }
+                item.windows.extend(group.windows);
+                item.available = true;
+            } else {
+                i += 1;
+            }
+        }
+        items.push(item);
+    }
+    items.extend(running);
+    items
 }
 
 /// Brings a window to the front, restoring it if minimized.

@@ -1,10 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLive } from "@/state/live";
 import { FEATURE_TABS } from "@/features/registry";
 
 export function ExpandedView() {
   const [active, setActive] = useState(FEATURE_TABS[0].id);
   const catalog = useLive((s) => s.features);
+  const openTab = useLive((s) => s.openTab);
+  useEffect(() => {
+    if (openTab && FEATURE_TABS.some((t) => t.id === openTab)) setActive(openTab);
+  }, [openTab]);
   const tab = FEATURE_TABS.find((t) => t.id === active) ?? FEATURE_TABS[0];
   const Panel = tab.Panel;
 
