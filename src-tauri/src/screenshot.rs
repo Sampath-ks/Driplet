@@ -222,11 +222,19 @@ fn freeze_glass(app: &AppHandle, frozen: bool) {
 fn on_main<T: Send + 'static>(app: &AppHandle, job: impl FnOnce(&AppHandle) -> T + Send + 'static) -> Option<T> {
     let (tx, rx) = mpsc::channel();
     let handle = app.clone();
-    app.run_on_main_thread(move || {
+    if let Err(error) = app.run_on_main_thread(move || {
         let _ = tx.send(job(&handle));
-    })
-    .ok()?;
-    rx.recv_timeout(Duration::from_secs(2)).ok()
+    }) {
+        eprintln!("[screenshot] main thread unreachable: {error}");
+        return None;
+    }
+    match rx.recv_timeout(Duration::from_secs(2)) {
+        Ok(value) => Some(value),
+        Err(error) => {
+            eprintln!("[screenshot] main-thread job did not finish: {error}");
+            None
+        }
+    }
 }
 
 fn handle(app: &AppHandle, trigger: Trigger) {

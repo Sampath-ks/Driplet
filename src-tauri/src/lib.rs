@@ -12,6 +12,7 @@ mod settings;
 mod glass_quality;
 mod glasslab;
 mod menu;
+mod popup_hook;
 mod screenshot;
 mod settings_window;
 mod taskbar;
@@ -142,6 +143,9 @@ pub fn run() {
     let clipboard_history = clipboard::load();
     let clipboard_items = clipboard_history.0.clone();
     let reminder_store = reminders::load();
+
+    // Before any window exists: overlays must be popups from creation on.
+    popup_hook::install();
 
     tauri::Builder::default()
         .plugin(

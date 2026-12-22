@@ -59,6 +59,9 @@
     "icon": [
       "icons/icon.ico"
     ],
-    "externalBin": []
+    "externalBin": [],
+    "resources": {
+      "target/release/glass-broker.exe": "glass-broker.exe"
+    }
   }
 }

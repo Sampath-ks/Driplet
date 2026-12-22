@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
+    "prebroker": "node -e \"const fs=require('fs');const f='src-tauri/target/release/glass-broker.exe';fs.mkdirSync('src-tauri/target/release',{recursive:true});if(!fs.existsSync(f))fs.writeFileSync(f,'')\"",
     "broker": "cargo build --manifest-path src-tauri/Cargo.toml --bin glass-broker",
+    "prebroker:release": "node -e \"const fs=require('fs');const f='src-tauri/target/release/glass-broker.exe';fs.mkdirSync('src-tauri/target/release',{recursive:true});if(!fs.existsSync(f))fs.writeFileSync(f,'')\"",
     "broker:release": "cargo build --manifest-path src-tauri/Cargo.toml --bin glass-broker --release",
     "tauri": "tauri"
   },
