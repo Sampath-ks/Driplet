@@ -3,11 +3,14 @@
 // Every system button DELEGATES to the real Windows surface (see
 // taskbar/shell.rs) instead of imitating it, so Wi-Fi, volume, battery,
 // the calendar and notifications keep all their native features:
-//   chevron           → Settings › Taskbar › Other system tray icons
+//   chevron           → the real hidden-icons flyout, moved above it
+//                       (Settings › Taskbar when Windows has no chevron)
 //   language          → the input switcher (Win+Space)
 //   Wi-Fi/vol/battery → Quick Settings (Win+A)
 //   clock, bell       → Notification Center + calendar (Win+N)
 
+import type { MouseEvent } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ipc, type ShellAction } from "@/lib/ipc";
 import { useNow } from "@/lib/useNow";
 import { useLive } from "@/state/live";
@@ -15,6 +18,16 @@ import { useLive } from "@/state/live";
 const ICON_PROPS = { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
 
 const shell = (action: ShellAction) => () => ipc.shell.action(action).catch(console.error);
+
+/** Opens the hidden-icons flyout centred above the button that was clicked. */
+async function openOverflow(e: MouseEvent<HTMLButtonElement>) {
+  const r = e.currentTarget.getBoundingClientRect();
+  const scale = window.devicePixelRatio;
+  const origin = await getCurrentWindow().outerPosition();
+  const x = Math.round(origin.x + (r.left + r.width / 2) * scale);
+  const top = Math.round(origin.y + r.top * scale);
+  ipc.shell.trayOverflow(x, top).catch(console.error);
+}
 
 export function TrayArea() {
   const media = useLive((s) => s.media);
@@ -43,7 +56,7 @@ export function TrayArea() {
 
       {showTray && (
         <>
-          <button className="tray-btn" aria-label="Show hidden icons" title="Other system tray icons" onClick={shell("tray-settings")}>
+          <button className="tray-btn" aria-label="Show hidden icons" title="Show hidden icons" onClick={(e) => void openOverflow(e)}>
             <svg {...ICON_PROPS}><path d="m6 15 6-6 6 6" /></svg>
           </button>
 

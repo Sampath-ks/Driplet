@@ -182,12 +182,108 @@ pub fn shell_action(action: String) -> Result<(), String> {
         "quick-settings" => win_chord(Some(VIRTUAL_KEY(b'A' as u16))),
         "notifications" => win_chord(Some(VIRTUAL_KEY(b'N' as u16))),
         "language" => win_chord(Some(VK_SPACE)),
-        // The overflow flyout belongs to the hidden shell taskbar; its icons
-        // are managed in Settings ▸ Personalisation ▸ Taskbar.
+        // Where the hidden icons are chosen (Settings ▸ Personalisation ▸ Taskbar).
         "tray-settings" => open_uri("ms-settings:taskbar")?,
         other => return Err(format!("unknown shell action {other}")),
     }
     Ok(())
+}
+
+// ------------------------------------------------- hidden-icons flyout
+
+const OVERFLOW_CLASS: &str = "TopLevelWindowForOverflowXamlIsland";
+/// Space between the flyout and Driplet's ^ button, in physical pixels.
+const OVERFLOW_GAP: i32 = 12;
+
+fn foreground_class() -> String {
+    use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow};
+    let mut buf = [0u16; 128];
+    let len = unsafe { GetClassNameW(GetForegroundWindow(), &mut buf) };
+    String::from_utf16_lossy(&buf[..len.max(0) as usize])
+}
+
+/// Polls `check` every 20 ms for up to `ms`.
+fn wait_for(ms: u64, mut check: impl FnMut() -> bool) -> bool {
+    let until = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+    while std::time::Instant::now() < until {
+        if check() {
+            return true;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    false
+}
+
+fn visible_overflow() -> Option<HWND> {
+    use windows::Win32::UI::WindowsAndMessaging::IsWindowVisible;
+    let hwnd = unsafe { FindWindowW(w!("TopLevelWindowForOverflowXamlIsland"), PCWSTR::null()) }.ok()?;
+    unsafe { IsWindowVisible(hwnd) }.as_bool().then_some(hwnd)
+}
+
+fn press(vk: VIRTUAL_KEY) {
+    unsafe { SendInput(&[key(vk, false), key(vk, true)], std::mem::size_of::<INPUT>() as i32) };
+}
+
+/// Opens the real hidden-icons flyout of the (hidden) Windows taskbar and
+/// moves it above Driplet's ^ button: `x` is the button's centre and `top`
+/// its top edge, both in physical screen pixels.
+///
+/// Win+B focuses the notification area, whose first item is the "Show hidden
+/// icons" chevron; Enter opens it. Enter is sent only once the shell tray has
+/// focus, so it can never reach another app. If the flyout does not appear
+/// (no chevron, e.g. every icon is set to always show), the taskbar settings
+/// page opens instead.
+fn open_overflow(x: i32, top: i32) {
+    use windows::Win32::{
+        Foundation::RECT,
+        UI::{
+            Input::KeyboardAndMouse::{VK_ESCAPE, VK_RETURN},
+            WindowsAndMessaging::{GetWindowRect, SetWindowPos, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER},
+        },
+    };
+    if visible_overflow().is_some() {
+        // A second click on ^ closes it, like the Windows chevron.
+        if foreground_class() == OVERFLOW_CLASS {
+            press(VK_ESCAPE);
+        }
+        return;
+    }
+    win_chord(Some(VIRTUAL_KEY(b'B' as u16)));
+    let focused = wait_for(600, || foreground_class() == "Shell_TrayWnd");
+    let flyout = if focused {
+        press(VK_RETURN);
+        if wait_for(900, || visible_overflow().is_some()) { visible_overflow() } else { None }
+    } else {
+        None
+    };
+    let Some(flyout) = flyout else {
+        if foreground_class() == "Shell_TrayWnd" {
+            press(VK_ESCAPE);
+        }
+        eprintln!("[shell] hidden-icons flyout did not open; showing taskbar settings");
+        let _ = open_uri("ms-settings:taskbar");
+        return;
+    };
+    let mut rect = RECT::default();
+    if unsafe { GetWindowRect(flyout, &mut rect) }.is_ok() {
+        let (w, h) = (rect.right - rect.left, rect.bottom - rect.top);
+        let left = (x - w / 2).max(0);
+        let y = (top - OVERFLOW_GAP - h).max(0);
+        // The flyout settles its own position while it opens; place it after.
+        for _ in 0..3 {
+            unsafe {
+                let _ = SetWindowPos(flyout, HWND::default(), left, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(60));
+        }
+    }
+}
+
+/// Opens the hidden-icons flyout above the ^ button (see `open_overflow`).
+#[tauri::command]
+pub fn shell_tray_overflow(x: i32, top: i32) {
+    // Off the main thread: it waits on the shell for up to ~1.5 s.
+    std::thread::spawn(move || open_overflow(x, top));
 }
 
 fn open_uri(uri: &str) -> Result<(), String> {

@@ -82,6 +82,8 @@ export const ipc = {
     action: (action: ShellAction) => invoke<void>("shell_action", { action }),
     /** True while Start, search or another shell flyout is in front. */
     overlay: () => invoke<boolean>("shell_overlay"),
+    /** The real hidden-icons flyout, centred on `x` above `top` (physical screen px). */
+    trayOverflow: (x: number, top: number) => invoke<void>("shell_tray_overflow", { x, top }),
   },
 
   menu: {

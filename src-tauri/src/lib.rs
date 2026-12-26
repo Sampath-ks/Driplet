@@ -201,6 +201,7 @@ pub fn run() {
             island::context::island_desktop,
             island::context::shell_overlay,
             taskbar::shell::shell_action,
+            taskbar::shell::shell_tray_overflow,
             taskbar::apps::taskbar_window_command,
             taskbar::apps::taskbar_launch,
             taskbar::apps::taskbar_items,
