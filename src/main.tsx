@@ -5,6 +5,7 @@ import { App } from "./App";
 import "./styles/tokens.css";
 import "./styles/global.css";
 import "./styles/island.css";
+import "./styles/icons.css";
 import "./styles/taskbar.css";
 import "./styles/glasslab.css";
 import "./styles/menu.css";

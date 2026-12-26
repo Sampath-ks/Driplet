@@ -53,6 +53,16 @@ executable path when the window carries no id of its own.
    (WMI + DDC/CI, unsupported state), power modes, audio endpoints, OBS
    connection and recording state, focus timer. Each one is added to the tray menu
    when it works.
+   *Status: built.* `features/audio_devices.rs` (endpoint volume and device
+   callbacks, output list, default output through the undocumented
+   `IPolicyConfig`, approved by the owner), `brightness.rs` (WMI for internal
+   panels, DDC/CI for external monitors, an unsupported state otherwise),
+   `power.rs`, `focus.rs` and `obs.rs` (obs-websocket v5, password kept with
+   DPAPI). The tray menu has Focus timer, Audio output, Power mode and OBS
+   submenus, and the island's Controls panel drives them all. Checked on this
+   PC: real readings, brightness changed and restored through the panel, focus
+   timer started and stopped. Not checked yet: switching between two outputs
+   (only one is connected here), OBS with OBS running, the tray submenus on screen.
 3. **Icon system and motion tokens** (§3, §4, §7 visuals): one SVG icon set
    (speaker waves, sun rays, Wi-Fi arcs, battery fill, play/pause morph),
    shared spring presets, toggles and sliders.

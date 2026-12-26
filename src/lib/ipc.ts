@@ -3,6 +3,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AppGroup,
+  AudioOutput,
+  BrightnessState,
+  FocusState,
+  ObsStatus,
+  PowerModeId,
+  PowerModeState,
   ClipItem,
   FeatureInfo,
   GlassMaterial,
@@ -114,6 +120,37 @@ export const ipc = {
     setMuted: (muted: boolean) => invoke<void>("audio_set_muted", { muted }),
     getMicMuted: () => invoke<boolean>("mic_get_muted"),
     setMicMuted: (muted: boolean) => invoke<void>("mic_set_muted", { muted }),
+    /** Active output devices; changes emit `audio://outputs`. */
+    outputs: () => invoke<AudioOutput[]>("audio_outputs"),
+    setOutput: (id: string) => invoke<void>("audio_set_output", { id }),
+  },
+
+  /** Changes made anywhere emit `display://brightness`. */
+  brightness: {
+    get: () => invoke<BrightnessState>("brightness_get"),
+    set: (level: number) => invoke<BrightnessState>("brightness_set", { level }),
+  },
+
+  power: {
+    get: () => invoke<PowerModeState>("power_mode_get"),
+    set: (mode: PowerModeId) => invoke<PowerModeState>("power_mode_set", { mode }),
+  },
+
+  /** Every change emits `focus://state`; the end emits `focus://done`. */
+  focus: {
+    get: () => invoke<FocusState>("focus_get"),
+    start: (minutes: number) => invoke<FocusState>("focus_start", { minutes }),
+    toggle: () => invoke<FocusState>("focus_toggle"),
+    stop: () => invoke<FocusState>("focus_stop"),
+  },
+
+  /** OBS Studio over obs-websocket v5 (localhost). Changes emit `obs://status`. */
+  obs: {
+    status: () => invoke<ObsStatus>("obs_status"),
+    toggleRecord: () => invoke<void>("obs_toggle_record"),
+    /** An empty password forgets the saved one. */
+    setPassword: (password: string) => invoke<void>("obs_set_password", { password }),
+    hasPassword: () => invoke<boolean>("obs_has_password"),
   },
 
   clipboard: {

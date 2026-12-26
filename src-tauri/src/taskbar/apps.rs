@@ -85,9 +85,18 @@ unsafe fn exe_of(hwnd: HWND) -> Option<String> {
     Some(String::from_utf16_lossy(&buf[..len as usize]))
 }
 
+/// True for Driplet's own windows (island, taskbar, Settings…), which never
+/// belong on the bar. Compared by process, not path: path casing differs
+/// between how the exe was started and what Windows reports.
+unsafe fn is_own(hwnd: HWND) -> bool {
+    let mut pid = 0u32;
+    GetWindowThreadProcessId(hwnd, Some(&mut pid));
+    pid == std::process::id()
+}
+
 unsafe extern "system" fn collect(hwnd: HWND, lparam: LPARAM) -> BOOL {
     let out = &mut *(lparam.0 as *mut Vec<RawWindow>);
-    if is_app_window(hwnd) {
+    if !is_own(hwnd) && is_app_window(hwnd) {
         let mut buf = [0u16; 512];
         let len = GetWindowTextW(hwnd, &mut buf);
         if let Some(exe) = exe_of(hwnd) {
@@ -109,14 +118,10 @@ pub fn taskbar_apps() -> Vec<AppGroup> {
     unsafe {
         let _ = EnumWindows(Some(collect), LPARAM(&mut raw as *mut _ as isize));
     }
-    let own = std::env::current_exe().ok().map(|p| p.to_string_lossy().into_owned());
 
     let mut order: Vec<String> = Vec::new();
     let mut groups: HashMap<String, AppGroup> = HashMap::new();
     for w in raw {
-        if own.as_deref() == Some(w.exe.as_str()) {
-            continue;
-        }
         let id = w.app_id.clone().unwrap_or_else(|| w.exe.clone());
         let group = groups.entry(id.clone()).or_insert_with(|| {
             order.push(id.clone());

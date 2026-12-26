@@ -23,7 +23,9 @@ use std::sync::Mutex;
 use tauri::{AppHandle, DragDropEvent, Emitter, Manager, State, WindowEvent};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
-use features::{audio, clipboard, media, mic_monitor, reminders, shelf, system_stats};
+use features::{
+    audio, audio_devices, brightness, clipboard, focus, media, mic_monitor, obs, power, reminders, shelf, system_stats,
+};
 use settings::Settings;
 
 pub struct AppSettings(pub Mutex<Settings>);
@@ -116,6 +118,8 @@ pub fn run() {
         .manage(reminder_store.clone())
         .manage(glasslab::LabGlass::default())
         .manage(menu::MenuGlass::default())
+        .manage(focus::Focus::default())
+        .manage(obs::Obs::default())
         .setup(move |app| {
             let handle = app.handle().clone();
 
@@ -144,6 +148,11 @@ pub fn run() {
             clipboard::spawn(handle.clone(), clipboard_items, settings.clipboard_history_limit);
             reminders::spawn(handle.clone(), reminder_store);
             glass_quality::spawn(handle.clone());
+            audio_devices::spawn(handle.clone());
+            brightness::spawn(handle.clone());
+            power::spawn(handle.clone());
+            focus::spawn(handle.clone());
+            obs::spawn(handle.clone());
             island::context::spawn(handle.clone());
             // `driplet.exe --settings[=section]` opens Settings at launch.
             if let Some(arg) = std::env::args().find(|a| a == "--settings" || a.starts_with("--settings=")) {
@@ -217,6 +226,20 @@ pub fn run() {
             audio::audio_set_muted,
             audio::mic_get_muted,
             audio::mic_set_muted,
+            audio_devices::audio_outputs,
+            audio_devices::audio_set_output,
+            brightness::brightness_get,
+            brightness::brightness_set,
+            power::power_mode_get,
+            power::power_mode_set,
+            focus::focus_get,
+            focus::focus_start,
+            focus::focus_toggle,
+            focus::focus_stop,
+            obs::obs_status,
+            obs::obs_toggle_record,
+            obs::obs_set_password,
+            obs::obs_has_password,
             clipboard::clipboard_list,
             clipboard::clipboard_pin,
             clipboard::clipboard_delete,

@@ -4,7 +4,12 @@ import { useEffect } from "react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { ipc } from "@/lib/ipc";
 import type {
+  AudioOutput,
+  BrightnessState,
   ClipItem,
+  FocusState,
+  ObsStatus,
+  PowerModeState,
   NowPlaying,
   Reminder,
   Settings,
@@ -31,6 +36,11 @@ export function useBackendSync() {
     ipc.clipboard.list().then((clipboard) => set({ clipboard })).catch(console.error);
     ipc.shelf.list().then((shelf) => set({ shelf })).catch(console.error);
     ipc.reminders.list().then((reminders) => set({ reminders })).catch(console.error);
+    ipc.audio.outputs().then((outputs) => set({ outputs })).catch(console.error);
+    ipc.brightness.get().then((brightness) => set({ brightness })).catch(console.error);
+    ipc.power.get().then((power) => set({ power })).catch(console.error);
+    ipc.focus.get().then((focus) => set({ focus })).catch(console.error);
+    ipc.obs.status().then((obs) => set({ obs })).catch(console.error);
 
     on<Settings>("settings://changed", (settings) => set({ settings }));
     ipc.shell.overlay().then((shellOverlay) => set({ shellOverlay })).catch(console.error);
@@ -42,10 +52,33 @@ export function useBackendSync() {
       }
       set({ media });
     });
+    // A real change (keys, mixer, Driplet): peek if the user wants that.
     on<VolumeState>("audio://volume", (volume) => {
+      const prev = useLive.getState().volume;
       set({ volume });
-      showAlert({ kind: "volume", level: volume.level, muted: volume.muted });
+      const changed = !prev || Math.abs(prev.level - volume.level) > 0.004 || prev.muted !== volume.muted;
+      if (changed && (useLive.getState().settings?.islandVolumePopup ?? true)) {
+        showAlert({ kind: "volume", level: volume.level, muted: volume.muted });
+      }
     });
+    // The default output switched: new numbers, nothing the user did here.
+    on<VolumeState>("audio://volume-sync", (volume) => set({ volume }));
+    on<AudioOutput[]>("audio://outputs", (outputs) => set({ outputs }));
+    on<BrightnessState>("display://brightness", (brightness) => {
+      const prev = useLive.getState().brightness;
+      set({ brightness });
+      const changed = !prev || Math.abs(prev.level - brightness.level) > 0.004;
+      if (changed && brightness.supported && (useLive.getState().settings?.islandBrightnessPopup ?? true)) {
+        showAlert({ kind: "brightness", level: brightness.level });
+      }
+    });
+    on<PowerModeState>("power://mode", (power) => set({ power }));
+    on<FocusState>("focus://state", (focus) => set({ focus }));
+    on<FocusState>("focus://done", (focus) => {
+      set({ focus });
+      showAlert({ kind: "focus-done" });
+    });
+    on<ObsStatus>("obs://status", (obs) => set({ obs }));
     on<boolean>("mic://muted", (micMuted) => {
       set({ micMuted });
       showAlert({ kind: "mic", muted: micMuted });

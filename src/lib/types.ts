@@ -52,6 +52,8 @@ export interface Settings {
   islandAppAware: boolean;
   /** Island and taskbar step aside over fullscreen apps and games. */
   hideInFullscreen: boolean;
+  islandVolumePopup: boolean;
+  islandBrightnessPopup: boolean;
   // Performance
   showDiagnostics: boolean;
 }
@@ -201,4 +203,52 @@ export interface GlassQualityStatus {
   choice: GlassQualityChoice;
   /** The engine tier in use. */
   applied: GlassQuality;
+}
+// ---- Phase 2 system integrations (src-tauri/src/features/*.rs)
+
+export type OutputKind = "speakers" | "headphones" | "headset" | "hdmi" | "digital" | "other";
+
+export interface AudioOutput {
+  id: string;
+  name: string;
+  kind: OutputKind;
+  isDefault: boolean;
+}
+
+export interface BrightnessState {
+  /** False when no display here can be dimmed (e.g. an external monitor without DDC/CI). */
+  supported: boolean;
+  /** 0..1 */
+  level: number;
+  source: "internal" | "external" | "none";
+}
+
+export type PowerModeId = "efficiency" | "balanced" | "performance";
+
+export interface PowerModeState {
+  supported: boolean;
+  /** "custom" when a vendor or user plan is active. */
+  mode: PowerModeId | "custom";
+}
+
+export type FocusPhase = "idle" | "running" | "paused" | "done";
+
+export interface FocusState {
+  phase: FocusPhase;
+  durationMs: number;
+  /** Unix ms when a running session ends. */
+  endsAt: number | null;
+  /** Time left; frozen while paused. */
+  remainingMs: number;
+}
+
+export type ObsConnection = "not-running" | "server-off" | "needs-password" | "auth-failed" | "connected";
+
+export interface ObsStatus {
+  state: ObsConnection;
+  recording: boolean;
+  recordingPaused: boolean;
+  recordingSince: number | null;
+  streaming: boolean;
+  streamingSince: number | null;
 }

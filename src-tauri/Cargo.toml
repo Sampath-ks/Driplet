@@ -36,19 +36,28 @@ sysinfo = "0.33"
 winreg = "0.52"
 uuid = { version = "1", features = ["v4", "serde"] }
 chrono = { version = "0.4", features = ["serde"] }
+# OBS Studio remote control (obs-websocket v5 on localhost).
+tungstenite = "0.24"
+sha2 = "0.10"
 
 # Pinned to the commit Driplet was built against. Bump deliberately.
 liquid-glass = { git = "https://github.com/alphamerics/liquid-glass", rev = "50ee08e5e80d41a89f87991e538207fa7d277258" }
 
 # Same major as liquid-glass so only one copy of the bindings is compiled.
+windows-core = "0.58"
 windows = { version = "0.58", features = [
+  "implement",
   "Foundation",
   "Foundation_Collections",
   "Media_Control",
   "Storage_Streams",
+  "Win32_Devices_Display",
+  "Win32_Devices_FunctionDiscovery",
   "Win32_Foundation",
   "Win32_Graphics_Dwm",
   "Win32_Graphics_Gdi",
+  "Win32_Security",
+  "Win32_Security_Cryptography",
   "Win32_Media_Audio",
   "Win32_Media_Audio_Endpoints",
   "Win32_System_Com",
@@ -59,6 +68,7 @@ windows = { version = "0.58", features = [
   "Win32_System_LibraryLoader",
   "Win32_System_Power",
   "Win32_System_Threading",
+  "Win32_System_Wmi",
   "Win32_UI_Accessibility",
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_Shell",

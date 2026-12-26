@@ -1,6 +1,7 @@
-// Short alerts: volume, mic, shelf and due reminders.
+// Short alerts: volume, brightness, mic, focus, shelf and due reminders.
 
 import { ipc } from "@/lib/ipc";
+import { FocusIcon, SpeakerIcon, SunIcon } from "@/lib/icons";
 import { useLive } from "@/state/live";
 
 export function PeekView() {
@@ -13,11 +14,37 @@ export function PeekView() {
     case "volume":
       return (
         <div className="peek">
-          <span className="peek-icon">{alert.muted ? "🔇" : "🔊"}</span>
+          <span className="peek-icon">
+            <SpeakerIcon level={alert.level} muted={alert.muted} />
+          </span>
           <div className="meter">
             <div className="meter-fill" style={{ width: `${Math.round(alert.level * 100)}%` }} />
           </div>
           <span className="peek-meta tabular">{Math.round(alert.level * 100)}</span>
+        </div>
+      );
+    case "brightness":
+      return (
+        <div className="peek">
+          <span className="peek-icon">
+            <SunIcon level={alert.level} />
+          </span>
+          <div className="meter">
+            <div className="meter-fill" style={{ width: `${Math.round(alert.level * 100)}%` }} />
+          </div>
+          <span className="peek-meta tabular">{Math.round(alert.level * 100)}</span>
+        </div>
+      );
+    case "focus-done":
+      return (
+        <div className="peek">
+          <span className="peek-icon">
+            <FocusIcon progress={1} />
+          </span>
+          <span className="peek-text">Focus session complete</span>
+          <button className="chip" onClick={clearAlert}>
+            OK
+          </button>
         </div>
       );
     case "mic":

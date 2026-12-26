@@ -2,7 +2,12 @@
 
 import { create } from "zustand";
 import type {
+  AudioOutput,
+  BrightnessState,
   ClipItem,
+  FocusState,
+  ObsStatus,
+  PowerModeState,
   FeatureInfo,
   NowPlaying,
   Reminder,
@@ -15,6 +20,8 @@ import type {
 /** A short-lived message the island "peeks" open to show. */
 export type Alert =
   | { kind: "volume"; level: number; muted: boolean }
+  | { kind: "brightness"; level: number }
+  | { kind: "focus-done" }
   | { kind: "mic"; muted: boolean }
   | { kind: "reminder"; reminder: Reminder }
   | { kind: "shelf"; count: number };
@@ -26,6 +33,11 @@ interface LiveState {
   media: NowPlaying | null;
   volume: VolumeState | null;
   micMuted: boolean;
+  outputs: AudioOutput[];
+  brightness: BrightnessState | null;
+  power: PowerModeState | null;
+  focus: FocusState | null;
+  obs: ObsStatus | null;
   /** Apps holding a microphone right now (drives the call timer). */
   micUsers: string[];
   callStartedAt: number | null;
@@ -55,6 +67,11 @@ export const useLive = create<LiveState>((set) => ({
   media: null,
   volume: null,
   micMuted: false,
+  outputs: [],
+  brightness: null,
+  power: null,
+  focus: null,
+  obs: null,
   micUsers: [],
   callStartedAt: null,
   stats: null,

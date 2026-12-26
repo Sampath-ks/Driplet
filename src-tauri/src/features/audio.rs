@@ -99,16 +99,14 @@ pub fn audio_get_volume() -> Result<VolumeState, String> {
 }
 
 #[tauri::command]
-pub fn audio_set_volume(app: AppHandle, level: f32) -> Result<(), String> {
+pub fn audio_set_volume(level: f32) -> Result<(), String> {
     let endpoint = default_output().map_err(err)?;
     unsafe {
         endpoint
             .SetMasterVolumeLevelScalar(level.clamp(0.0, 1.0), std::ptr::null())
             .map_err(err)?;
     }
-    if let Ok(state) = volume() {
-        let _ = app.emit("audio://volume", state);
-    }
+    // The endpoint callback (audio_devices.rs) reports the change.
     Ok(())
 }
 

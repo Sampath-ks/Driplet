@@ -388,3 +388,20 @@ span.settings-chip[aria-pressed="false"] {
     animation: none;
   }
 }
+
+.settings-input {
+  height: 28px;
+  width: 160px;
+  padding: 0 10px;
+  border: 1px solid var(--s-track);
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.settings-input:focus-visible { outline: 2px solid var(--s-accent, #5ac8fa); outline-offset: 1px; }
+.settings-btn:disabled { opacity: 0.5; }
+.obs-dot { width: 10px; height: 10px; border-radius: 50%; background: #8e8e93; }
+.obs-dot.obs-connected { background: #34c759; }
+.obs-dot.obs-server-off, .obs-dot.obs-needs-password { background: #ffcc00; }
+.obs-dot.obs-auth-failed { background: #ff453a; }

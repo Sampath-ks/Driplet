@@ -1,0 +1,31 @@
+/* State transitions for lib/icons.tsx. */
+
+.icon-speaker .wave,
+.mute-slash {
+  transition: opacity 180ms ease, transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+.icon-speaker .wave[data-on="false"] { opacity: 0; transform: scale(0.6); }
+.mute-slash { transform-origin: center; }
+.mute-slash[data-on="false"] { opacity: 0; transform: scale(0.4); }
+
+.icon-sun .sun-body {
+  transform-origin: 12px 12px;
+  transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.icon-sun line, .icon-sun circle { transition: all 220ms ease-out; }
+
+.focus-arc { transition: stroke-dashoffset 900ms linear; }
+
+.icon-record .record-dot { transform-box: fill-box; transform-origin: center; transition: transform 220ms ease; }
+.icon-record[data-recording="false"] .record-dot { transform: scale(0); }
+.icon-record[data-recording="true"] { color: var(--danger); }
+.icon-record[data-recording="true"] .record-dot { animation: record-pulse 1.4s ease-in-out infinite; }
+@keyframes record-pulse { 50% { transform: scale(0.75); opacity: 0.7; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-speaker .wave, .mute-slash, .icon-sun .sun-body, .icon-sun line, .icon-sun circle, .focus-arc,
+  .icon-record .record-dot { transition: none; }
+  .icon-record[data-recording="true"] .record-dot { animation: none; }
+}

@@ -108,6 +108,10 @@ pub struct Settings {
     pub island_app_aware: bool,
     /// Step aside (island and taskbar) while a fullscreen app or game runs.
     pub hide_in_fullscreen: bool,
+    /// Peek the island open when the volume changes (keys, mixer, Driplet).
+    pub island_volume_popup: bool,
+    /// Peek the island open when the brightness changes.
+    pub island_brightness_popup: bool,
 
     // ---- Performance
     pub show_diagnostics: bool,
@@ -176,6 +180,8 @@ impl Default for Settings {
             taskbar_show_indicators: true,
             island_app_aware: true,
             hide_in_fullscreen: true,
+            island_volume_popup: true,
+            island_brightness_popup: true,
             show_diagnostics: false,
         }
     }

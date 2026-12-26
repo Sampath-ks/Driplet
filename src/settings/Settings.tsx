@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { ipc, type SettingsSection } from "@/lib/ipc";
-import type { AppGroup, GlassMaterial, GlassQualityStatus, Settings } from "@/lib/types";
+import type { AppGroup, GlassMaterial, GlassQualityStatus, ObsStatus, Settings } from "@/lib/types";
 import { useLive } from "@/state/live";
 import { GROUPS, NAMED_PRESETS, fromHex, matchesPreset, toHex } from "@/glasslab/material";
 import { Gradient, MediaTile, MovingShapes, ScrollingText } from "@/glasslab/TestStage";
@@ -31,7 +31,7 @@ const SECTION_KEYS: Partial<Record<SettingsSection, (keyof Settings)[]>> = {
   ],
   island: [
     "compactWidth", "compactHeight", "cornerRadius", "lineWidth", "lineThickness", "expandedWidth",
-    "expandedHeight", "expandedRadius", "hoverOpenDelayMs", "hoverOnly", "islandAppAware", "hideInFullscreen", "lyricsEnabled",
+    "expandedHeight", "expandedRadius", "hoverOpenDelayMs", "hoverOnly", "islandAppAware", "hideInFullscreen", "islandVolumePopup", "islandBrightnessPopup", "lyricsEnabled",
     "gameStripEnabled",
   ],
   performance: ["glassQuality", "showDiagnostics"],
@@ -168,6 +168,7 @@ function General({ s, write, onFactoryReset }: SectionProps & { onFactoryReset: 
           onChange={(v) => write({ screenshotVisible: v })}
         />
       </Card>
+      <ObsConnection />
       <Card title="Reset">
         <Row label="Factory reset" hint="Every setting and the glass material back to Driplet's defaults">
           <button className="settings-btn danger" onClick={onFactoryReset}>
@@ -344,6 +345,67 @@ function TaskbarSection({ s, write }: SectionProps) {
   );
 }
 
+const OBS_STATE_TEXT: Record<ObsStatus["state"], string> = {
+  "not-running": "OBS Studio is not running",
+  "server-off": "OBS is running; turn on Tools > WebSocket Server Settings > Enable",
+  "needs-password": "OBS asks for its WebSocket password",
+  "auth-failed": "OBS rejected the saved password",
+  connected: "Connected",
+};
+
+/** OBS WebSocket password (kept encrypted for this Windows user) and live status. */
+function ObsConnection() {
+  const [status, setStatus] = useState<ObsStatus | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [password, setPassword] = useState("");
+
+  useEffect(() => {
+    ipc.obs.status().then(setStatus).catch(console.error);
+    ipc.obs.hasPassword().then(setSaved).catch(console.error);
+    const unlisten = listen<ObsStatus>("obs://status", (e) => setStatus(e.payload));
+    return () => {
+      unlisten.then((f) => f());
+    };
+  }, []);
+
+  const save = (value: string) =>
+    ipc.obs
+      .setPassword(value)
+      .then(() => {
+        setSaved(value.length > 0);
+        setPassword("");
+      })
+      .catch(console.error);
+
+  return (
+    <Card title="OBS Studio" footer="The password stays on this PC, encrypted for your Windows account. Find it in OBS under Tools > WebSocket Server Settings > Show Connect Info.">
+      <Row label="Status" hint={status ? OBS_STATE_TEXT[status.state] : "Checking…"}>
+        <span className={`obs-dot obs-${status?.state ?? "not-running"}`} aria-hidden />
+      </Row>
+      <Row label="WebSocket password" hint={saved ? "A password is saved" : "Leave empty if authentication is off in OBS"}>
+        <input
+          className="settings-input"
+          type="password"
+          value={password}
+          placeholder={saved ? "••••••••" : ""}
+          autoComplete="off"
+          aria-label="OBS WebSocket password"
+          onChange={(e) => setPassword(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && password && save(password)}
+        />
+        <button className="settings-btn" disabled={!password} onClick={() => save(password)}>
+          Save
+        </button>
+        {saved && (
+          <button className="settings-btn" onClick={() => save("")}>
+            Forget
+          </button>
+        )}
+      </Row>
+    </Card>
+  );
+}
+
 /** The taskbar's pins: order, unpin, add, import from Windows. Pins also
  *  change from the taskbar itself (drag, right-click), so the list follows
  *  `pins://changed`. */
@@ -438,6 +500,8 @@ function IslandSection({ s, write }: SectionProps) {
       <Card title="Behaviour">
         <Toggle label="App-aware collapse" hint="Shrink to a thin line while an app is in front" value={s.islandAppAware} onChange={(v) => write({ islandAppAware: v })} />
         <Toggle label="Hide in fullscreen apps and games" hint="The island and the taskbar step aside over fullscreen video and games" value={s.hideInFullscreen} onChange={(v) => write({ hideInFullscreen: v })} />
+        <Toggle label="Show volume changes in the island" hint="Volume keys, the mixer and Driplet all count" value={s.islandVolumePopup} onChange={(v) => write({ islandVolumePopup: v })} />
+        <Toggle label="Show brightness changes in the island" value={s.islandBrightnessPopup} onChange={(v) => write({ islandBrightnessPopup: v })} />
         <Toggle label="Open on hover only" value={s.hoverOnly} onChange={(v) => write({ hoverOnly: v })} />
         <Range label="Hover delay" unit="ms" min={0} max={800} step={10} value={s.hoverOpenDelayMs} onChange={(v) => write({ hoverOpenDelayMs: v })} />
       </Card>
