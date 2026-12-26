@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { ipc } from "@/lib/ipc";
 import { formatRelative } from "@/lib/format";
+import { CloseIcon } from "@/lib/icons";
 import { useLive } from "@/state/live";
 import type { Repeat } from "@/lib/types";
 
@@ -58,7 +59,7 @@ export function RemindersPanel() {
                 {r.repeat !== "never" && ` · ${r.repeat}`}
               </span>
               <button className="icon-btn" aria-label="Delete" onClick={() => ipc.reminders.remove(r.id).then((l) => set({ reminders: l }))}>
-                ✕
+                <CloseIcon />
               </button>
             </li>
           ))}

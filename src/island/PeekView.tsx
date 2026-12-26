@@ -1,7 +1,7 @@
 // Short alerts: volume, brightness, mic, focus, shelf and due reminders.
 
 import { ipc } from "@/lib/ipc";
-import { FocusIcon, SpeakerIcon, SunIcon } from "@/lib/icons";
+import { AlarmIcon, FocusIcon, InboxIcon, SpeakerIcon, SunIcon } from "@/lib/icons";
 import { useLive } from "@/state/live";
 
 export function PeekView() {
@@ -57,7 +57,9 @@ export function PeekView() {
     case "shelf":
       return (
         <div className="peek">
-          <span className="peek-icon">📥</span>
+          <span className="peek-icon">
+            <InboxIcon />
+          </span>
           <span className="peek-text">
             {alert.count} {alert.count === 1 ? "item" : "items"} on the shelf
           </span>
@@ -71,7 +73,9 @@ export function PeekView() {
           .finally(clearAlert);
       return (
         <div className="peek">
-          <span className="peek-icon">⏰</span>
+          <span className="peek-icon peek-ring">
+            <AlarmIcon />
+          </span>
           <span className="peek-text">{alert.reminder.text}</span>
           <button className="chip" onClick={() => answer(ipc.reminders.snooze(alert.reminder.id, 10))}>
             10 min

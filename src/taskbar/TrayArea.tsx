@@ -12,6 +12,7 @@
 import type { MouseEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ipc, type ShellAction } from "@/lib/ipc";
+import { MusicIcon, PlayPauseIcon } from "@/lib/icons";
 import { useNow } from "@/lib/useNow";
 import { useLive } from "@/state/live";
 
@@ -43,13 +44,19 @@ export function TrayArea() {
     <>
       {showMedia && (
         <div className="tray-media">
-          {media?.artwork ? <img src={media.artwork} alt="" /> : <span className="tray-media-empty">♪</span>}
+          {media?.artwork ? (
+            <img src={media.artwork} alt="" />
+          ) : (
+            <span className="tray-media-empty">
+              <MusicIcon size={14} />
+            </span>
+          )}
           <button
             className="tray-btn"
             aria-label={media?.playing ? "Pause" : "Play"}
             onClick={() => ipc.media.control("toggle-play").catch(() => {})}
           >
-            {media?.playing ? "❚❚" : "▶"}
+            <PlayPauseIcon playing={media?.playing ?? false} size={16} />
           </button>
         </div>
       )}

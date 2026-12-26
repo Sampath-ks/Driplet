@@ -29,9 +29,18 @@ function useAppearance() {
   }, [appearance]);
 }
 
+/** Settings > General > Animations: off stops CSS motion and the island morph. */
+function useMotionSetting() {
+  const enabled = useLive((s) => s.settings?.animationsEnabled ?? true);
+  useEffect(() => {
+    document.documentElement.dataset.motion = enabled ? "on" : "off";
+  }, [enabled]);
+}
+
 export function App() {
   useBackendSync();
   useAppearance();
+  useMotionSetting();
   switch (view) {
     case "taskbar":
       return <Taskbar />;

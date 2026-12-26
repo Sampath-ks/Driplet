@@ -5,15 +5,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ipc } from "@/lib/ipc";
-import { atRest, period, settle, spring, step, type Spring } from "@/lib/spring";
+import { atRest, settle, spring, step, type Spring } from "@/lib/spring";
+import { SPRINGS, motionOff } from "@/lib/motion";
 import type { IslandRect, RectTransition } from "@/lib/types";
 
 // A touch of overshoot (~2%) reads as liquid; damping keeps it from bouncing.
-const SHAPE = { omega: period(0.44), zeta: 0.86 };
+const SHAPE = SPRINGS.shape;
 /** The springs already animate; the glass takes each frame as-is. */
 const INSTANT: RectTransition = { durationMs: 0, easing: [0, 0, 1, 1] };
 
-const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 type Keys = "x" | "width" | "height" | "radius";
 const KEYS: Keys[] = ["x", "width", "height", "radius"];
@@ -91,7 +91,7 @@ export function useIslandShape(target: IslandRect): IslandRect {
   useEffect(() => {
     const s = springs.current!;
     KEYS.forEach((k) => (s[k].target = target[k]));
-    if (reducedMotion()) {
+    if (motionOff()) {
       KEYS.forEach((k) => settle(s[k]));
       publish(current());
       return;

@@ -66,6 +66,13 @@ executable path when the window carries no id of its own.
 3. **Icon system and motion tokens** (§3, §4, §7 visuals): one SVG icon set
    (speaker waves, sun rays, Wi-Fi arcs, battery fill, play/pause morph),
    shared spring presets, toggles and sliders.
+   *Status: built.* `src/lib/icons.tsx` is the one icon set (no emoji left in
+   the UI); speaker waves, sun rays, mute slash, focus ring, record dot and
+   play/pause morph follow state through `styles/icons.css`. Motion tokens
+   (`--ease-*`, `--dur-*` in `tokens.css`) and named springs (`lib/motion.ts`)
+   replace the scattered literals. Settings > Animations off now stops all
+   CSS motion and the island morph, not only the dock. Pending: Wi-Fi arcs
+   and battery fill (they need the Wi-Fi/battery backends).
 4. **Island sizing** (§2): larger expanded island, per-widget heights,
    DPI-aware limits, one morphing surface.
 5. **Settings expansion** (§11): the new sections, live previews, section resets.

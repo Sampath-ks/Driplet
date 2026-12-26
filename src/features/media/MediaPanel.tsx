@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ipc } from "@/lib/ipc";
 import { formatDuration } from "@/lib/format";
+import { MusicIcon, NextIcon, PlayPauseIcon, PrevIcon } from "@/lib/icons";
 import { useLive } from "@/state/live";
 
 // TODO(lyrics): fetch https://lrclib.net/api/get?track_name&artist_name&duration
@@ -19,7 +20,9 @@ export function MediaPanel() {
       {media.artwork ? (
         <img className="art-lg" src={media.artwork} alt="" />
       ) : (
-        <div className="art-lg art-placeholder">♪</div>
+        <div className="art-lg art-placeholder">
+          <MusicIcon size={28} />
+        </div>
       )}
       <div className="media-body">
         <div className="media-title">{media.title || "Unknown title"}</div>
@@ -39,13 +42,13 @@ export function MediaPanel() {
         )}
         <div className="transport">
           <button className="icon-btn" aria-label="Previous" onClick={() => ipc.media.control("previous")}>
-            ⏮
+            <PrevIcon />
           </button>
           <button className="icon-btn icon-btn-lg" aria-label={media.playing ? "Pause" : "Play"} onClick={() => ipc.media.control("toggle-play")}>
-            {media.playing ? "⏸" : "▶"}
+            <PlayPauseIcon playing={media.playing} size={22} />
           </button>
           <button className="icon-btn" aria-label="Next" onClick={() => ipc.media.control("next")}>
-            ⏭
+            <NextIcon />
           </button>
         </div>
       </div>

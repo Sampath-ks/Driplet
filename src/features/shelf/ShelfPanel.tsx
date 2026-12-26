@@ -1,5 +1,6 @@
 import { ipc } from "@/lib/ipc";
 import { formatBytes } from "@/lib/format";
+import { CloseIcon, FileIcon, FolderIcon } from "@/lib/icons";
 import { useLive } from "@/state/live";
 
 export function ShelfPanel() {
@@ -22,7 +23,7 @@ export function ShelfPanel() {
       <ul className="rows">
         {items.map((item) => (
           <li key={item.path} className="row" title={item.path}>
-            <span className="row-icon">{item.isDir ? "📁" : "📄"}</span>
+            <span className="row-icon">{item.isDir ? <FolderIcon size={16} /> : <FileIcon size={16} />}</span>
             <span className="row-main">{item.name}</span>
             {!item.isDir && <span className="muted tabular">{formatBytes(item.sizeBytes)}</span>}
             <button
@@ -30,7 +31,7 @@ export function ShelfPanel() {
               aria-label="Remove from shelf"
               onClick={() => ipc.shelf.remove(item.path).then((shelf) => set({ shelf }))}
             >
-              ✕
+              <CloseIcon />
             </button>
           </li>
         ))}

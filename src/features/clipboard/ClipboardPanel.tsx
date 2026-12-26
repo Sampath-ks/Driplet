@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ipc } from "@/lib/ipc";
+import { CloseIcon, PinIcon } from "@/lib/icons";
 import { useLive } from "@/state/live";
 import type { ClipKind } from "@/lib/types";
 
@@ -40,10 +41,10 @@ export function ClipboardPanel() {
                 aria-pressed={item.pinned}
                 onClick={() => update(ipc.clipboard.pin(item.id, !item.pinned))}
               >
-                📌
+                <PinIcon pinned={item.pinned} />
               </button>
               <button className="icon-btn" aria-label="Delete" onClick={() => update(ipc.clipboard.remove(item.id))}>
-                ✕
+                <CloseIcon />
               </button>
             </li>
           ))}

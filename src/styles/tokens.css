@@ -16,6 +16,15 @@
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 18px;
+
+  /* Motion (lib/motion.ts holds the matching JS springs). */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);        /* settles, no overshoot */
+  --ease-snappy: cubic-bezier(0.2, 0.9, 0.3, 1);     /* UI responses */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);  /* playful overshoot: icons, toggles */
+  --dur-press: 120ms;
+  --dur-fast: 180ms;
+  --dur-base: 260ms;
+  --dur-slow: 420ms;
 }
 
 /* Island surfaces per theme. Liquid glass is drawn natively beneath the

@@ -5,7 +5,7 @@
 import { useRef, type ReactNode, type WheelEvent } from "react";
 import { ipc } from "@/lib/ipc";
 import { useNow } from "@/lib/useNow";
-import { FocusIcon, MicIcon, OutputIcon, PowerIcon, RecordIcon, SpeakerIcon, SunIcon } from "@/lib/icons";
+import { CloseIcon, FocusIcon, MicIcon, OutputIcon, PowerIcon, RecordIcon, SpeakerIcon, SunIcon } from "@/lib/icons";
 import type { PowerModeId } from "@/lib/types";
 import { useLive } from "@/state/live";
 
@@ -224,7 +224,7 @@ export function ControlsPanel() {
           extra={
             (focusActive || focus?.phase === "done") && (
               <button className="tile-x" aria-label="Stop focus timer" onClick={() => ipc.focus.stop().then((f) => set({ focus: f }))}>
-                ×
+                <CloseIcon size={12} />
               </button>
             )
           }

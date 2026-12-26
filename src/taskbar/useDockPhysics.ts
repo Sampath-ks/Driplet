@@ -19,6 +19,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { atRest, period, settle, spring, step, type Spring } from "@/lib/spring";
+import { SPRINGS } from "@/lib/motion";
 import {
   BAR_HEIGHT,
   BOTTOM_GAP,
@@ -35,8 +36,8 @@ const ENTRANCE_FROM = 90;
 /** Far enough below the canvas that no glass (nor swell) is left showing. */
 export const HIDDEN_OFFSET = BAR_HEIGHT + BOTTOM_GAP + 12;
 
-const ENTRANCE = { omega: period(0.24), zeta: 0.72 }; // ~90 ms rise, slight overshoot
-const MAGNIFY = { omega: period(0.28), zeta: 0.9 };
+const ENTRANCE = SPRINGS.entrance; // ~90 ms rise, slight overshoot
+const MAGNIFY = SPRINGS.magnify;
 
 export interface WaterOptions {
   enabled: boolean;
