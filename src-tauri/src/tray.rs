@@ -300,7 +300,7 @@ fn on_menu(app: &AppHandle, id: &str) {
                 eprintln!("[tray] obs: {error}");
             }
         }
-        "obs-settings" => open_settings(app, "general"),
+        "obs-settings" => open_settings(app, "widgets"),
         "media" => open_island(app, "media"),
         "pin-file" | "pin-import" | "pin-restore" => pins_action(app, id),
         "settings" => open_settings(app, "general"),
@@ -374,7 +374,7 @@ fn pins_action(app: &AppHandle, id: &str) {
 /// Writes a plain-text report (versions, Windows build, settings, glass
 /// state, pins, memory) to `%APPDATA%\Driplet\diagnostics\`. It stays on
 /// the PC; the user decides whether to share it.
-fn save_report(app: &AppHandle) -> anyhow::Result<PathBuf> {
+pub fn save_report(app: &AppHandle) -> anyhow::Result<PathBuf> {
     use std::fmt::Write;
     let mut out = String::new();
     writeln!(out, "Driplet diagnostic report")?;

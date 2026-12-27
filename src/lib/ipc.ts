@@ -28,7 +28,22 @@ import type {
 export type WindowCommand = "restore" | "minimize" | "maximize" | "close";
 export type ShellAction = "start" | "power-menu" | "quick-settings" | "notifications" | "language" | "tray-settings";
 export type MenuKind = "shell" | "island" | "app";
-export type SettingsSection = "general" | "glass" | "water" | "taskbar" | "island" | "performance";
+export type SettingsSection =
+  | "general"
+  | "appearance"
+  | "glass"
+  | "taskbar"
+  | "island"
+  | "widgets"
+  | "motion"
+  | "notifications"
+  | "audio"
+  | "performance"
+  | "advanced"
+  | "about"
+  /** Old id for the water settings, which now live under Taskbar. */
+  | "water";
+export type AboutInfo = { version: string; windows: string; webview: string; dataDir: string };
 
 export const ipc = {
   settings: {
@@ -98,6 +113,10 @@ export const ipc = {
     closeSettingsLens: () => invoke<void>("settings_close_lens"),
     restart: () => invoke<void>("app_restart"),
     exit: () => invoke<void>("app_exit"),
+    about: () => invoke<AboutInfo>("about_info"),
+    openDataFolder: () => invoke<void>("open_data_folder"),
+    /** Writes the diagnostic report, reveals it, and returns its path. */
+    saveDiagnostics: () => invoke<string>("diagnostics_save"),
   },
 
   glassLab: {

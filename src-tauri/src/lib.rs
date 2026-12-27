@@ -16,6 +16,7 @@ mod popup_hook;
 mod screenshot;
 mod settings_window;
 mod taskbar;
+mod about;
 mod tray;
 
 use std::sync::Mutex;
@@ -63,6 +64,17 @@ pub fn apply_settings(app: &AppHandle, settings: Settings) -> Result<(), String>
     }
     if previous.island_enabled != settings.island_enabled {
         island::set_visible(app, settings.island_enabled);
+    }
+    if previous.theme != settings.theme {
+        let glass = settings.theme == settings::Theme::LiquidGlass;
+        if let Err(error) = island::island_set_glass(app.clone(), glass) {
+            eprintln!("[settings] island glass: {error}");
+        }
+    }
+    if previous.placement != settings.placement {
+        if let Err(error) = island::island_reposition(app.clone(), app.state(), app.state()) {
+            eprintln!("[settings] island placement: {error}");
+        }
     }
     tray::sync(app, &settings);
     let _ = app.emit("settings://changed", settings);
@@ -145,7 +157,7 @@ pub fn run() {
             media::spawn(handle.clone());
             mic_monitor::spawn(handle.clone());
             system_stats::spawn(handle.clone());
-            clipboard::spawn(handle.clone(), clipboard_items, settings.clipboard_history_limit);
+            clipboard::spawn(handle.clone(), clipboard_items);
             reminders::spawn(handle.clone(), reminder_store);
             glass_quality::spawn(handle.clone());
             audio_devices::spawn(handle.clone());
@@ -227,6 +239,9 @@ pub fn run() {
             audio::audio_set_muted,
             audio::mic_get_muted,
             audio::mic_set_muted,
+            about::about_info,
+            about::open_data_folder,
+            about::diagnostics_save,
             audio_devices::audio_outputs,
             audio_devices::audio_set_output,
             brightness::brightness_get,

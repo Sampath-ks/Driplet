@@ -405,3 +405,78 @@ span.settings-chip[aria-pressed="false"] {
 .obs-dot.obs-connected { background: #34c759; }
 .obs-dot.obs-server-off, .obs-dot.obs-needs-password { background: #ffcc00; }
 .obs-dot.obs-auth-failed { background: #ff453a; }
+
+/* Appearance: theme swatches. Each swatch carries the real theme class, so
+   its capsule shows the island's own surface and edge colours. */
+.theme-picker {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  padding: 14px;
+}
+.theme-swatch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 6px 10px;
+  border: 1px solid var(--s-line);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: default;
+  transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-press) var(--ease-out);
+}
+.theme-swatch:active { transform: scale(0.97); }
+.theme-swatch[aria-checked="true"] {
+  border-color: var(--s-accent);
+  box-shadow: 0 0 0 1px var(--s-accent) inset;
+}
+.theme-capsule {
+  width: 64px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--edge) inset, 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+.theme-liquid-glass .theme-capsule {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.08) 55%, rgba(255, 255, 255, 0.2)),
+    linear-gradient(90deg, #5ac8fa, #bf5af2);
+}
+
+/* Motion: a small stage where the preview island morphs with the real springs. */
+.motion-stage {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  height: 128px;
+  padding-top: 14px;
+  background: linear-gradient(160deg, #1c3d5a, #4a2b5e);
+}
+.motion-island {
+  background: #000;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+}
+
+/* Audio and Display: output devices as a radio list. */
+.output-rows { display: flex; flex-direction: column; }
+.output-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+.output-row + .output-row { border-top: 1px solid var(--s-line); }
+.output-row:hover { background: var(--s-hover); }
+.output-row[aria-checked="true"] { color: var(--s-accent); font-weight: 600; }

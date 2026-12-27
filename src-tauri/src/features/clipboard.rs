@@ -8,7 +8,7 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use windows::Win32::System::DataExchange::GetClipboardSequenceNumber;
 
 use crate::settings::data_dir;
@@ -92,8 +92,9 @@ fn push(items: &mut Vec<ClipItem>, text: String, limit: usize) {
 }
 
 /// Watches the clipboard sequence number (cheap; no clipboard open unless
-/// it changed) and records new text. Emits `clipboard://update`.
-pub fn spawn(app: AppHandle, history: Arc<Mutex<Vec<ClipItem>>>, limit: usize) {
+/// it changed) and records new text. Emits `clipboard://update`. The history
+/// length is read from the settings on each copy, so a change applies at once.
+pub fn spawn(app: AppHandle, history: Arc<Mutex<Vec<ClipItem>>>) {
     thread::Builder::new()
         .name("clipboard".into())
         .spawn(move || {
@@ -117,6 +118,7 @@ pub fn spawn(app: AppHandle, history: Arc<Mutex<Vec<ClipItem>>>, limit: usize) {
                 }
                 let snapshot = {
                     let mut items = history.lock().unwrap();
+                    let limit = app.state::<crate::AppSettings>().0.lock().unwrap().clipboard_history_limit;
                     push(&mut items, text, limit);
                     persist(&items);
                     items.clone()

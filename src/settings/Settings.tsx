@@ -6,34 +6,45 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { ipc, type SettingsSection } from "@/lib/ipc";
-import type { AppGroup, GlassMaterial, GlassQualityStatus, ObsStatus, Settings } from "@/lib/types";
+import { Card, Range, Row, Segmented, Stat, Toggle } from "./controls";
+import type { AppGroup, GlassMaterial, GlassQualityStatus, Settings } from "@/lib/types";
 import { useLive } from "@/state/live";
 import { GROUPS, NAMED_PRESETS, fromHex, matchesPreset, toHex } from "@/glasslab/material";
 import { Gradient, MediaTile, MovingShapes, ScrollingText } from "@/glasslab/TestStage";
 import { FpsMeter } from "@/glasslab/FpsMeter";
+import { About, Advanced, Appearance, AudioDisplay, Motion, Notifications, Widgets, type SectionProps } from "./sections";
 
 const SECTIONS: { id: SettingsSection; label: string; icon: ReactNode; tint: string }[] = [
   { id: "general", label: "General", tint: "#8e8e93", icon: <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .3-1.3-1.3L17 5l-3-1-1 2h-2L10 4 7 5l.3 2L6 8.3 4 8l-1 3 2 1v0l-2 1 1 3 2-.3L7.3 17 7 19l3 1 1-2h2l1 2 3-1-.3-2 1.3-1.3 2 .3 1-3z" /> },
+  { id: "appearance", label: "Appearance", tint: "#bf5af2", icon: <path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-.4-.2-.8-.4-1.1-.3-.3-.4-.6-.4-1 0-.8.7-1.4 1.5-1.4H16a5 5 0 0 0 5-5c0-4.4-4-8-9-8zM7.5 12.5h0M9.5 8h0M14.5 8h0M17 12h0" /> },
   { id: "glass", label: "Liquid Glass", tint: "#0a84ff", icon: <path d="M12 3c3.5 4.2 6 7.6 6 10.6a6 6 0 0 1-12 0C6 10.6 8.5 7.2 12 3z" /> },
-  { id: "water", label: "Water", tint: "#30b0c7", icon: <path d="M2 14c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 19c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2" /> },
   { id: "taskbar", label: "Taskbar", tint: "#5e5ce6", icon: <path d="M3 17h18v3H3zM6 17V9M10 17V6M14 17v-5M18 17V8" /> },
   { id: "island", label: "Dynamic Island", tint: "#636366", icon: <rect x="4" y="8" width="16" height="8" rx="4" /> },
-  { id: "performance", label: "Performance", tint: "#ff9f0a", icon: <path d="M13 2 4 14h7l-1 8 9-12h-7z" /> },
+  { id: "widgets", label: "Widgets", tint: "#34c759", icon: <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" /> },
+  { id: "motion", label: "Motion", tint: "#ff375f", icon: <path d="M4 12h4l3-7 3 14 3-7h3" /> },
+  { id: "notifications", label: "Notifications", tint: "#ff453a", icon: <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" /> },
+  { id: "audio", label: "Audio and Display", tint: "#ff9f0a", icon: <path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" /> },
+  { id: "performance", label: "Performance", tint: "#ffd60a", icon: <path d="M13 2 4 14h7l-1 8 9-12h-7z" /> },
+  { id: "advanced", label: "Advanced", tint: "#48484a", icon: <path d="M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M11 16v4" /> },
+  { id: "about", label: "About", tint: "#8e8e93", icon: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5h0" /> },
 ];
 
 /** Settings keys each section owns, for its "Reset section" button. */
 const SECTION_KEYS: Partial<Record<SettingsSection, (keyof Settings)[]>> = {
-  general: ["launchAtLogin", "taskbarMode", "islandEnabled", "animationsEnabled", "appearance", "screenshotVisible"],
-  water: ["waterEnabled", "waterMaxDisplacement", "waterRadius", "waterPeriod", "waterDamping", "waterCornerSensitivity"],
+  general: ["launchAtLogin", "taskbarMode", "islandEnabled", "screenshotVisible"],
+  appearance: ["theme", "appearance", "placement"],
   taskbar: [
     "taskbarVisibility", "taskbarHideDelayMs", "taskbarRevealMs", "taskbarShowTray", "taskbarShowMedia",
-    "taskbarShowClock", "taskbarShowIndicators",
+    "taskbarShowClock", "taskbarShowIndicators", "waterEnabled", "waterMaxDisplacement", "waterRadius",
+    "waterPeriod", "waterDamping", "waterCornerSensitivity",
   ],
   island: [
     "compactWidth", "compactHeight", "cornerRadius", "lineWidth", "lineThickness", "expandedWidth",
-    "expandedHeight", "expandedRadius", "hoverOpenDelayMs", "hoverOnly", "islandAppAware", "hideInFullscreen", "islandVolumePopup", "islandBrightnessPopup", "lyricsEnabled",
-    "gameStripEnabled",
+    "expandedHeight", "expandedRadius", "hoverOpenDelayMs", "hoverOnly", "islandAppAware", "hideInFullscreen",
   ],
+  widgets: ["clipboardHistoryLimit"],
+  motion: ["animationsEnabled"],
+  notifications: ["islandVolumePopup", "islandBrightnessPopup"],
   performance: ["glassQuality", "showDiagnostics"],
 };
 
@@ -59,7 +70,9 @@ function useSettingsWriter() {
   }, []);
 }
 
-const initialSection = (new URLSearchParams(window.location.search).get("section") ?? "general") as SettingsSection;
+/** Old section ids that now live inside another section. */
+const canonical = (id: SettingsSection): SettingsSection => (id === "water" ? "taskbar" : id);
+const initialSection = canonical((new URLSearchParams(window.location.search).get("section") ?? "general") as SettingsSection);
 
 export function SettingsView() {
   const [section, setSection] = useState<SettingsSection>(initialSection);
@@ -69,14 +82,14 @@ export function SettingsView() {
 
   useEffect(() => {
     ipc.settings.defaults().then(setDefaults).catch(console.error);
-    const unlisten = listen<SettingsSection>("settings://section", (e) => setSection(e.payload));
+    const unlisten = listen<SettingsSection>("settings://section", (e) => setSection(canonical(e.payload)));
     return () => {
       unlisten.then((f) => f());
     };
   }, []);
 
   const resetSection = () => {
-    const keys = SECTION_KEYS[section];
+    const keys = SECTION_KEYS[current.id];
     if (!defaults || !keys) return;
     write(Object.fromEntries(keys.map((k) => [k, defaults[k]])) as Partial<Settings>);
   };
@@ -88,14 +101,14 @@ export function SettingsView() {
     await ipc.glassLab.dripletMaterial().catch(console.error);
   };
 
-  const current = SECTIONS.find((s) => s.id === section)!;
+  const current = SECTIONS.find((s) => s.id === section) ?? SECTIONS[0];
 
   return (
     <div className="settings">
       <nav className="settings-sidebar">
         <div className="settings-brand">Driplet</div>
         {SECTIONS.map((s) => (
-          <button key={s.id} className="settings-nav" aria-current={s.id === section} onClick={() => setSection(s.id)}>
+          <button key={s.id} className="settings-nav" aria-current={s.id === current.id} onClick={() => setSection(s.id)}>
             <span className="settings-nav-icon" style={{ background: s.tint }}>
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 {s.icon}
@@ -109,7 +122,7 @@ export function SettingsView() {
       <main className="settings-main">
         <header className="settings-head">
           <h1>{current.label}</h1>
-          {SECTION_KEYS[section] && (
+          {SECTION_KEYS[current.id] && (
             <button className="settings-link" onClick={resetSection} disabled={!defaults}>
               Reset section
             </button>
@@ -120,12 +133,18 @@ export function SettingsView() {
           <p className="settings-muted">Loading…</p>
         ) : (
           <>
-            {section === "general" && <General s={settings} write={write} onFactoryReset={factoryReset} />}
-            {section === "glass" && <Glass />}
-            {section === "water" && <Water s={settings} write={write} />}
-            {section === "taskbar" && <TaskbarSection s={settings} write={write} />}
-            {section === "island" && <IslandSection s={settings} write={write} />}
-            {section === "performance" && <Performance s={settings} write={write} />}
+            {current.id === "general" && <General s={settings} write={write} />}
+            {current.id === "appearance" && <Appearance s={settings} write={write} />}
+            {current.id === "glass" && <Glass />}
+            {current.id === "taskbar" && <TaskbarSection s={settings} write={write} />}
+            {current.id === "island" && <IslandSection s={settings} write={write} />}
+            {current.id === "widgets" && <Widgets s={settings} write={write} />}
+            {current.id === "motion" && <Motion s={settings} write={write} />}
+            {current.id === "notifications" && <Notifications s={settings} write={write} />}
+            {current.id === "audio" && <AudioDisplay s={settings} write={write} />}
+            {current.id === "performance" && <Performance s={settings} write={write} />}
+            {current.id === "advanced" && <Advanced onFactoryReset={factoryReset} />}
+            {current.id === "about" && <About />}
           </>
         )}
       </main>
@@ -133,11 +152,9 @@ export function SettingsView() {
   );
 }
 
-type SectionProps = { s: Settings; write: (patch: Partial<Settings>) => void };
-
 // ------------------------------------------------------------------ General
 
-function General({ s, write, onFactoryReset }: SectionProps & { onFactoryReset: () => void }) {
+function General({ s, write }: SectionProps) {
   return (
     <>
       <Card title="Startup">
@@ -147,19 +164,6 @@ function General({ s, write, onFactoryReset }: SectionProps & { onFactoryReset: 
         <Toggle label="Liquid Glass taskbar" hint="Replaces the Windows taskbar while on" value={s.taskbarMode} onChange={(v) => write({ taskbarMode: v })} />
         <Toggle label="Dynamic Island" value={s.islandEnabled} onChange={(v) => write({ islandEnabled: v })} />
       </Card>
-      <Card title="Appearance">
-        <Segmented
-          label="Theme"
-          value={s.appearance}
-          options={[
-            { value: "system", label: "System" },
-            { value: "light", label: "Light" },
-            { value: "dark", label: "Dark" },
-          ]}
-          onChange={(v) => write({ appearance: v })}
-        />
-        <Toggle label="Animations" hint="Off: the island and taskbar jump straight to each state" value={s.animationsEnabled} onChange={(v) => write({ animationsEnabled: v })} />
-      </Card>
       <Card title="Capture">
         <Toggle
           label="Show in screenshots"
@@ -167,14 +171,6 @@ function General({ s, write, onFactoryReset }: SectionProps & { onFactoryReset: 
           value={s.screenshotVisible}
           onChange={(v) => write({ screenshotVisible: v })}
         />
-      </Card>
-      <ObsConnection />
-      <Card title="Reset">
-        <Row label="Factory reset" hint="Every setting and the glass material back to Driplet's defaults">
-          <button className="settings-btn danger" onClick={onFactoryReset}>
-            Reset all…
-          </button>
-        </Row>
       </Card>
     </>
   );
@@ -291,23 +287,6 @@ function Glass() {
   );
 }
 
-// -------------------------------------------------------------------- Water
-
-function Water({ s, write }: SectionProps) {
-  return (
-    <>
-      <Card title="Water deformation" footer="The taskbar's top edge swells gently under the pointer, only while the pointer is on the visible glass.">
-        <Toggle label="Enable water" value={s.waterEnabled} onChange={(v) => write({ waterEnabled: v })} />
-        <Range label="Wave height" unit="px" hint="How far the glass swells above the bar" min={0} max={24} step={0.5} value={s.waterMaxDisplacement} onChange={(v) => write({ waterMaxDisplacement: v })} />
-        <Range label="Radius" unit="px" hint="How wide the swell spreads around the pointer" min={50} max={220} step={1} value={s.waterRadius} onChange={(v) => write({ waterRadius: v })} />
-        <Range label="Speed" unit="s" hint="Spring period: lower follows the pointer faster" min={0.15} max={0.8} step={0.01} value={s.waterPeriod} onChange={(v) => write({ waterPeriod: v })} />
-        <Range label="Damping" hint="1 = settles with no wobble; lower ripples a little" min={0.6} max={1.2} step={0.01} value={s.waterDamping} onChange={(v) => write({ waterDamping: v })} />
-        <Range label="Corner sensitivity" hint="How still the rounded ends stay: 1 = they never move" min={0} max={1} step={0.01} value={s.waterCornerSensitivity} onChange={(v) => write({ waterCornerSensitivity: v })} />
-      </Card>
-    </>
-  );
-}
-
 // ------------------------------------------------------------------ Taskbar
 
 function TaskbarSection({ s, write }: SectionProps) {
@@ -328,6 +307,14 @@ function TaskbarSection({ s, write }: SectionProps) {
         <Range label="Slide duration" unit="ms" hint="Reveal and hide animation" min={120} max={500} step={5} value={s.taskbarRevealMs} onChange={(v) => write({ taskbarRevealMs: v })} />
       </Card>
       <PinnedApps />
+      <Card title="Water deformation" footer="The taskbar's top edge swells gently under the pointer, only while the pointer is on the visible glass.">
+        <Toggle label="Enable water" value={s.waterEnabled} onChange={(v) => write({ waterEnabled: v })} />
+        <Range label="Wave height" unit="px" hint="How far the glass swells above the bar" min={0} max={24} step={0.5} value={s.waterMaxDisplacement} onChange={(v) => write({ waterMaxDisplacement: v })} />
+        <Range label="Radius" unit="px" hint="How wide the swell spreads around the pointer" min={50} max={220} step={1} value={s.waterRadius} onChange={(v) => write({ waterRadius: v })} />
+        <Range label="Speed" unit="s" hint="Spring period: lower follows the pointer faster" min={0.15} max={0.8} step={0.01} value={s.waterPeriod} onChange={(v) => write({ waterPeriod: v })} />
+        <Range label="Damping" hint="1 = settles with no wobble; lower ripples a little" min={0.6} max={1.2} step={0.01} value={s.waterDamping} onChange={(v) => write({ waterDamping: v })} />
+        <Range label="Corner sensitivity" hint="How still the rounded ends stay: 1 = they never move" min={0} max={1} step={0.01} value={s.waterCornerSensitivity} onChange={(v) => write({ waterCornerSensitivity: v })} />
+      </Card>
       <Card title="Show">
         <Toggle label="System tray" hint="Hidden icons, language, Wi-Fi, volume and battery" value={s.taskbarShowTray} onChange={(v) => write({ taskbarShowTray: v })} />
         <Toggle label="Media controls" value={s.taskbarShowMedia} onChange={(v) => write({ taskbarShowMedia: v })} />
@@ -342,67 +329,6 @@ function TaskbarSection({ s, write }: SectionProps) {
         </Row>
       </Card>
     </>
-  );
-}
-
-const OBS_STATE_TEXT: Record<ObsStatus["state"], string> = {
-  "not-running": "OBS Studio is not running",
-  "server-off": "OBS is running; turn on Tools > WebSocket Server Settings > Enable",
-  "needs-password": "OBS asks for its WebSocket password",
-  "auth-failed": "OBS rejected the saved password",
-  connected: "Connected",
-};
-
-/** OBS WebSocket password (kept encrypted for this Windows user) and live status. */
-function ObsConnection() {
-  const [status, setStatus] = useState<ObsStatus | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [password, setPassword] = useState("");
-
-  useEffect(() => {
-    ipc.obs.status().then(setStatus).catch(console.error);
-    ipc.obs.hasPassword().then(setSaved).catch(console.error);
-    const unlisten = listen<ObsStatus>("obs://status", (e) => setStatus(e.payload));
-    return () => {
-      unlisten.then((f) => f());
-    };
-  }, []);
-
-  const save = (value: string) =>
-    ipc.obs
-      .setPassword(value)
-      .then(() => {
-        setSaved(value.length > 0);
-        setPassword("");
-      })
-      .catch(console.error);
-
-  return (
-    <Card title="OBS Studio" footer="The password stays on this PC, encrypted for your Windows account. Find it in OBS under Tools > WebSocket Server Settings > Show Connect Info.">
-      <Row label="Status" hint={status ? OBS_STATE_TEXT[status.state] : "Checking…"}>
-        <span className={`obs-dot obs-${status?.state ?? "not-running"}`} aria-hidden />
-      </Row>
-      <Row label="WebSocket password" hint={saved ? "A password is saved" : "Leave empty if authentication is off in OBS"}>
-        <input
-          className="settings-input"
-          type="password"
-          value={password}
-          placeholder={saved ? "••••••••" : ""}
-          autoComplete="off"
-          aria-label="OBS WebSocket password"
-          onChange={(e) => setPassword(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && password && save(password)}
-        />
-        <button className="settings-btn" disabled={!password} onClick={() => save(password)}>
-          Save
-        </button>
-        {saved && (
-          <button className="settings-btn" onClick={() => save("")}>
-            Forget
-          </button>
-        )}
-      </Row>
-    </Card>
   );
 }
 
@@ -500,8 +426,6 @@ function IslandSection({ s, write }: SectionProps) {
       <Card title="Behaviour">
         <Toggle label="App-aware collapse" hint="Shrink to a thin line while an app is in front" value={s.islandAppAware} onChange={(v) => write({ islandAppAware: v })} />
         <Toggle label="Hide in fullscreen apps and games" hint="The island and the taskbar step aside over fullscreen video and games" value={s.hideInFullscreen} onChange={(v) => write({ hideInFullscreen: v })} />
-        <Toggle label="Show volume changes in the island" hint="Volume keys, the mixer and Driplet all count" value={s.islandVolumePopup} onChange={(v) => write({ islandVolumePopup: v })} />
-        <Toggle label="Show brightness changes in the island" value={s.islandBrightnessPopup} onChange={(v) => write({ islandBrightnessPopup: v })} />
         <Toggle label="Open on hover only" value={s.hoverOnly} onChange={(v) => write({ hoverOnly: v })} />
         <Range label="Hover delay" unit="ms" min={0} max={800} step={10} value={s.hoverOpenDelayMs} onChange={(v) => write({ hoverOpenDelayMs: v })} />
       </Card>
@@ -518,10 +442,6 @@ function IslandSection({ s, write }: SectionProps) {
         <Range label="Width" unit="px" min={440} max={500} step={1} value={s.expandedWidth} onChange={(v) => write({ expandedWidth: v })} />
         <Range label="Height" unit="px" min={200} max={260} step={1} value={s.expandedHeight} onChange={(v) => write({ expandedHeight: v })} />
         <Range label="Corner radius" unit="px" min={45} max={60} step={0.5} value={s.expandedRadius} onChange={(v) => write({ expandedRadius: v })} />
-      </Card>
-      <Card title="Widgets">
-        <Toggle label="Lyrics" hint="Synced lyrics for the playing track, when available" value={s.lyricsEnabled} onChange={(v) => write({ lyricsEnabled: v })} />
-        <Toggle label="Game strip" hint="FPS and temperatures over fullscreen games" value={s.gameStripEnabled} onChange={(v) => write({ gameStripEnabled: v })} />
       </Card>
     </>
   );
@@ -581,112 +501,5 @@ function Performance({ s, write }: SectionProps) {
         )}
       </Card>
     </>
-  );
-}
-
-// --------------------------------------------------------------- primitives
-
-function Card({ title, footer, children }: { title: string; footer?: string; children: ReactNode }) {
-  return (
-    <section className="settings-card">
-      <h2>{title}</h2>
-      <div className="settings-card-body">{children}</div>
-      {footer && <p className="settings-card-foot">{footer}</p>}
-    </section>
-  );
-}
-
-function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return (
-    <div className="settings-row">
-      <div className="settings-row-text">
-        <span>{label}</span>
-        {hint && <small>{hint}</small>}
-      </div>
-      <div className="settings-row-control">{children}</div>
-    </div>
-  );
-}
-
-function Toggle({ label, hint, value, onChange }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <Row label={label} hint={hint}>
-      <button className="settings-switch" role="switch" aria-checked={value} aria-label={label} onClick={() => onChange(!value)}>
-        <span />
-      </button>
-    </Row>
-  );
-}
-
-function Segmented<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: { value: T; label: string }[];
-  onChange: (v: T) => void;
-}) {
-  return (
-    <Row label={label}>
-      <div className="settings-segment" role="radiogroup" aria-label={label}>
-        {options.map((o) => (
-          <button key={o.value} role="radio" aria-checked={o.value === value} onClick={() => onChange(o.value)}>
-            {o.label}
-          </button>
-        ))}
-      </div>
-    </Row>
-  );
-}
-
-function Range({
-  label,
-  hint,
-  unit,
-  min,
-  max,
-  step,
-  value,
-  onChange,
-}: {
-  label: string;
-  hint?: string;
-  unit?: string;
-  min: number;
-  max: number;
-  step: number;
-  value: number;
-  onChange: (v: number) => void;
-}) {
-  const decimals = step >= 1 ? 0 : step >= 0.1 ? 1 : 2;
-  return (
-    <Row label={label} hint={hint}>
-      <input
-        className="settings-range"
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        aria-label={label}
-        style={{ ["--fill" as string]: `${((value - min) / (max - min)) * 100}%` }}
-        onChange={(e) => onChange(Number(e.target.value))}
-      />
-      <output className="settings-value tabular">
-        {value.toFixed(decimals)}
-        {unit ? ` ${unit}` : ""}
-      </output>
-    </Row>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <Row label={label}>
-      <span className="settings-stat tabular">{value}</span>
-    </Row>
   );
 }

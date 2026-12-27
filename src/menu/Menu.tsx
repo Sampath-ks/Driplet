@@ -25,7 +25,7 @@ const SECTIONS: Record<string, SettingsSection> = {
   taskbar: "taskbar",
   island: "island",
   performance: "performance",
-  theme: "general",
+  theme: "appearance",
 };
 
 async function run(id: string) {

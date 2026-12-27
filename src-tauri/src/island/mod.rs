@@ -159,6 +159,9 @@ pub fn island_set_glass(app: AppHandle, enabled: bool) -> Result<(), String> {
         } else {
             glass.disable();
         }
+        drop(glass);
+        // The frontend picks the matching surface (glass or solid) from this.
+        let _ = handle.emit("island://info", info(&island));
     })
     .map_err(|e| e.to_string())
 }

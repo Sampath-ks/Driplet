@@ -21,7 +21,7 @@ visual polish.
 | Icons | emoji glyphs in island panels | One SVG icon set with state-driven geometry |
 | Motion | `lib/spring.ts` springs drive the dock and island shape | No shared tokens for the rest of the UI |
 | Island size | expanded 400 × 168, radius 44 (settings) | Brief: 440–500 × 200–260, radius 45–60, per-widget height |
-| Settings | General, Glass, Water, Taskbar, Island, Performance | Brief adds Widgets, Motion, Notifications, Audio and Display, Advanced, About |
+| Settings | General, Glass, Water, Taskbar, Island, Performance | Brief adds Widgets, Motion, Notifications, Audio and Display, Advanced, About (done in phase 5) |
 
 ## Pins: how Windows stores them, and what Driplet reads
 
@@ -84,7 +84,17 @@ executable path when the window carries no id of its own.
    tab declares a size (compact -20 px, regular, tall +30 px) and the one
    surface morphs to it. Settings saved at the old defaults migrate once
    (`settings::migrate`, layout 1); customised values are kept.
-5. **Settings expansion** (§11): the new sections, live previews, section resets.
+5. **Settings expansion** (§11), done: twelve sections. General, Appearance
+   (theme swatches, light/dark, notch or floating), Liquid Glass, Taskbar
+   (now with the water deformation), Dynamic Island, Widgets (clipboard
+   history length, OBS), Motion (a preview driven by the real springs),
+   Notifications, Audio and Display (volume, mics, output device,
+   brightness, power mode), Performance, Advanced (diagnostic report, data
+   folder, restart, factory reset) and About (`about.rs`: version, Windows
+   build, WebView2). Theme and placement apply live: the island switches its
+   glass and moves without a restart. The clipboard reads its history limit
+   on every copy. Each section with settings has its own reset. Lyrics and
+   the game strip have no implementation yet, so they have no toggles.
 6. **Performance pass** (§12): measured CPU, GPU, memory and frame timing,
    idle and active, on charger and on battery, before/after.
 
