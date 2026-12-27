@@ -10,6 +10,10 @@ export function ExpandedView() {
     if (openTab && FEATURE_TABS.some((t) => t.id === openTab)) setActive(openTab);
   }, [openTab]);
   const tab = FEATURE_TABS.find((t) => t.id === active) ?? FEATURE_TABS[0];
+  // The island's height follows the tab (Island.tsx reads it).
+  useEffect(() => {
+    useLive.getState().set({ activeTab: tab.id });
+  }, [tab.id]);
   const Panel = tab.Panel;
 
   const statusOf = (id: string) => catalog.find((f) => f.id === id)?.status ?? "planned";

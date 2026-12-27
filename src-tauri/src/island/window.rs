@@ -10,21 +10,25 @@ use windows::Win32::{
     },
 };
 
-use super::geometry::{CANVAS_HEIGHT, CANVAS_WIDTH, FLOATING_TOP_GAP};
+use super::geometry::{self, FLOATING_TOP_GAP};
 use crate::settings::Placement;
 
 /// Places the canvas on the primary monitor for the chosen placement and
 /// returns its top-left corner in screen pixels.
 pub fn position(window: &WebviewWindow, placement: Placement) -> tauri::Result<(i32, i32)> {
-    window.set_size(PhysicalSize::new(CANVAS_WIDTH, CANVAS_HEIGHT))?;
-
     let monitor = window
         .primary_monitor()?
         .or(window.current_monitor()?)
         .ok_or(tauri::Error::WindowNotFound)?;
+    // Sizes follow the monitor's scaling (125 %, 150 %...): the canvas is
+    // sized for it here and the frontend scales the island to match.
+    geometry::set_scale(monitor.scale_factor());
+    let (canvas_w, canvas_h) = geometry::canvas_size(monitor.scale_factor());
+    window.set_size(PhysicalSize::new(canvas_w, canvas_h))?;
+
     let origin = monitor.position();
     let size = monitor.size();
-    let (w, h) = (CANVAS_WIDTH as i32, CANVAS_HEIGHT as i32);
+    let (w, h) = (canvas_w as i32, canvas_h as i32);
     let center_x = origin.x + (size.width as i32 - w) / 2;
     let center_y = origin.y + (size.height as i32 - h) / 2;
 

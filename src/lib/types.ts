@@ -56,6 +56,7 @@ export interface Settings {
   islandBrightnessPopup: boolean;
   // Performance
   showDiagnostics: boolean;
+  layoutVersion: number;
 }
 
 export type Appearance = "system" | "light" | "dark";
@@ -77,6 +78,8 @@ export interface RectTransition {
 export interface IslandInfo {
   canvasWidth: number;
   canvasHeight: number;
+  /** Monitor scale factor; island sizes in the settings are multiplied by it. */
+  scale: number;
   glass: boolean;
 }
 

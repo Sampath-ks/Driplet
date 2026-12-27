@@ -115,7 +115,15 @@ pub struct Settings {
 
     // ---- Performance
     pub show_diagnostics: bool,
+
+    /// Settings layout revision, for one-time migrations (`migrate`). A file
+    /// without it predates revisions, so it reads as 0, not the default.
+    #[serde(default)]
+    pub layout_version: u32,
 }
+
+/// The revision `Settings::default()` is written in.
+const LAYOUT_VERSION: u32 = 1;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -141,9 +149,9 @@ impl Default for Settings {
         Self {
             placement: Placement::default(),
             theme: Theme::default(),
-            compact_width: 200,
-            compact_height: 34,
-            corner_radius: 17.0,
+            compact_width: 240,
+            compact_height: 38,
+            corner_radius: 19.0,
             hover_open_delay_ms: 120,
             hover_only: false,
             replace_system_flyouts: true,
@@ -154,11 +162,11 @@ impl Default for Settings {
             launch_at_login: false,
             taskbar_mode: false,
             glass_quality: GlassQuality::Auto,
-            line_width: 160,
+            line_width: 136,
             line_thickness: 4.0,
-            expanded_width: 400,
-            expanded_height: 168,
-            expanded_radius: 44.0,
+            expanded_width: 470,
+            expanded_height: 224,
+            expanded_radius: 52.0,
             island_enabled: true,
             animations_enabled: true,
             appearance: Appearance::System,
@@ -183,6 +191,7 @@ impl Default for Settings {
             island_volume_popup: true,
             island_brightness_popup: true,
             show_diagnostics: false,
+            layout_version: LAYOUT_VERSION,
         }
     }
 }
@@ -201,10 +210,38 @@ fn settings_path() -> PathBuf {
 /// Loads settings, falling back to defaults when the file is missing or
 /// unreadable (a corrupt file must never stop the island from starting).
 pub fn load() -> Settings {
-    fs::read_to_string(settings_path())
+    let mut settings: Settings = fs::read_to_string(settings_path())
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    migrate(&mut settings);
+    settings
+}
+
+/// One-time upgrades of settings saved by older versions.
+///
+/// Layout 1: island sizes became logical (DPI-aware) pixels and the brief's
+/// larger sizes became the defaults. Values still at the old defaults move
+/// to the new ones; values the user changed are kept.
+fn migrate(settings: &mut Settings) {
+    if settings.layout_version >= LAYOUT_VERSION {
+        return;
+    }
+    let new = Settings::default();
+    if (settings.compact_width, settings.compact_height) == (200, 34) && settings.corner_radius == 17.0 {
+        settings.compact_width = new.compact_width;
+        settings.compact_height = new.compact_height;
+        settings.corner_radius = new.corner_radius;
+    }
+    if settings.line_width == 160 {
+        settings.line_width = new.line_width;
+    }
+    if (settings.expanded_width, settings.expanded_height) == (400, 168) && settings.expanded_radius == 44.0 {
+        settings.expanded_width = new.expanded_width;
+        settings.expanded_height = new.expanded_height;
+        settings.expanded_radius = new.expanded_radius;
+    }
+    settings.layout_version = LAYOUT_VERSION;
 }
 
 /// Writes atomically: temp file first, then rename over the old one.
@@ -231,5 +268,31 @@ pub fn apply_launch_at_login(enabled: bool) -> std::io::Result<()> {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
             other => other,
         }
+    }
+}
+
+#[cfg(test)]
+mod migrate_tests {
+    use super::*;
+
+    #[test]
+    fn old_default_sizes_move_to_the_new_ones() {
+        let old = r#"{"compactWidth":200,"compactHeight":34,"cornerRadius":17.0,"lineWidth":160,
+                      "expandedWidth":400,"expandedHeight":168,"expandedRadius":44.0}"#;
+        let mut s: Settings = serde_json::from_str(old).unwrap();
+        assert_eq!(s.layout_version, 0);
+        migrate(&mut s);
+        let new = Settings::default();
+        assert_eq!((s.compact_width, s.expanded_width, s.expanded_height), (new.compact_width, new.expanded_width, new.expanded_height));
+        assert_eq!(s.line_width, new.line_width);
+        assert_eq!(s.layout_version, LAYOUT_VERSION);
+    }
+
+    #[test]
+    fn customised_sizes_are_kept() {
+        let old = r#"{"expandedWidth":480,"expandedHeight":240,"expandedRadius":50.0}"#;
+        let mut s: Settings = serde_json::from_str(old).unwrap();
+        migrate(&mut s);
+        assert_eq!((s.expanded_width, s.expanded_height), (480, 240));
     }
 }

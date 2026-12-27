@@ -16,6 +16,7 @@ import type {
   Stats,
   VolumeState,
 } from "@/lib/types";
+import type { Canvas } from "@/island/geometry";
 
 /** A short-lived message the island "peeks" open to show. */
 export type Alert =
@@ -55,6 +56,10 @@ interface LiveState {
   alert: Alert | null;
   /** A tab the tray asked the island to open on ("island://open"). */
   openTab: string | null;
+  /** The island canvas and the monitor scale (island_info). */
+  canvas: Canvas;
+  /** The expanded island's current tab (its height depends on it). */
+  activeTab: string | null;
   set: (patch: Partial<LiveState>) => void;
   showAlert: (alert: Alert) => void;
   clearAlert: () => void;
@@ -84,6 +89,9 @@ export const useLive = create<LiveState>((set) => ({
   reminders: [],
   alert: null,
   openTab: null,
+  // Until island_info answers: the 125 % canvas the backend starts with.
+  canvas: { width: 720, height: 480, scale: 1.25 },
+  activeTab: null,
   set: (patch) => set(patch),
   showAlert: (alert) => set({ alert }),
   clearAlert: () => set({ alert: null }),

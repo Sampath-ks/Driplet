@@ -6,13 +6,34 @@
 //! empty canvas never blocks clicks on whatever is underneath.
 //!
 //! The webview runs with `--force-device-scale-factor=1`, so CSS pixels
-//! are physical pixels and no DPI conversion happens anywhere here.
+//! are physical pixels. Island sizes in the settings are logical pixels:
+//! the frontend multiplies them by the monitor scale (`scale()`), and the
+//! canvas grows with the scale so the largest card always fits.
+
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use serde::{Deserialize, Serialize};
 
-/// Canvas size in physical pixels. Must hold the largest expanded card.
-pub const CANVAS_WIDTH: u32 = 720;
-pub const CANVAS_HEIGHT: u32 = 480;
+/// Canvas size in logical pixels (DIPs). It holds the largest expanded card
+/// the settings allow (500 x 260) with room around it; at 125 % scaling it is
+/// the 720 x 480 physical canvas Driplet always had.
+const CANVAS_LOGICAL: (f64, f64) = (576.0, 384.0);
+
+/// The island monitor's scale factor (1.0 = 100 %), stored as f32 bits.
+static SCALE_BITS: AtomicU32 = AtomicU32::new(0x3FA0_0000); // 1.25
+
+pub fn set_scale(scale: f64) {
+    SCALE_BITS.store((scale as f32).to_bits(), Ordering::Relaxed);
+}
+
+pub fn scale() -> f64 {
+    f32::from_bits(SCALE_BITS.load(Ordering::Relaxed)) as f64
+}
+
+/// The canvas in physical pixels for a monitor scale factor.
+pub fn canvas_size(scale: f64) -> (u32, u32) {
+    ((CANVAS_LOGICAL.0 * scale).round() as u32, (CANVAS_LOGICAL.1 * scale).round() as u32)
+}
 
 /// Gap between the top edge and the island in floating-island placement.
 pub const FLOATING_TOP_GAP: i32 = 8;

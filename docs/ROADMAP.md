@@ -75,6 +75,15 @@ executable path when the window carries no id of its own.
    and battery fill (they need the Wi-Fi/battery backends).
 4. **Island sizing** (§2): larger expanded island, per-widget heights,
    DPI-aware limits, one morphing surface.
+   *Status: built.* Island sizes are logical pixels now: `island/geometry.ts`
+   multiplies them by the monitor scale (sent by `island_info`), the content
+   is zoomed to match, and the canvas (`island/geometry.rs`) grows with the
+   scale (720 x 480 at 125 %, as before). New defaults inside the brief's
+   ranges: line 136 x 4, pill 240 x 38, expanded 470 x 224, radius 52; the
+   settings sliders and `LIMITS` keep every value inside those ranges. Each
+   tab declares a size (compact -20 px, regular, tall +30 px) and the one
+   surface morphs to it. Settings saved at the old defaults migrate once
+   (`settings::migrate`, layout 1); customised values are kept.
 5. **Settings expansion** (§11): the new sections, live previews, section resets.
 6. **Performance pass** (§12): measured CPU, GPU, memory and frame timing,
    idle and active, on charger and on battery, before/after.

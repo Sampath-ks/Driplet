@@ -8,10 +8,10 @@ pub(crate) mod window;
 
 use std::sync::{atomic::AtomicBool, Arc, Mutex};
 
-use tauri::{AppHandle, Manager, State, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
 use crate::settings::{Settings, Theme};
-use geometry::{IslandRect, RectTransition, CANVAS_WIDTH};
+use geometry::{IslandRect, RectTransition};
 use glass::IslandGlass;
 
 pub const WINDOW_LABEL: &str = "island";
@@ -30,15 +30,18 @@ pub struct Island {
     glass: Mutex<IslandGlass>,
 }
 
-/// The collapsed island, centred at the top of the canvas.
+/// The collapsed island, centred at the top of the canvas, until the
+/// frontend reports its own rect.
 fn compact_rect(settings: &Settings) -> IslandRect {
-    let width = settings.compact_width as f32;
+    let scale = geometry::scale() as f32;
+    let (canvas_width, _) = geometry::canvas_size(geometry::scale());
+    let width = settings.compact_width as f32 * scale;
     IslandRect {
-        x: (CANVAS_WIDTH as f32 - width) / 2.0,
+        x: (canvas_width as f32 - width) / 2.0,
         y: 0.0,
         width,
-        height: settings.compact_height as f32,
-        radius: settings.corner_radius,
+        height: settings.compact_height as f32 * scale,
+        radius: settings.corner_radius * scale,
     }
 }
 
@@ -79,21 +82,29 @@ pub fn setup(app: &AppHandle, settings: &Settings) -> anyhow::Result<()> {
 
 // ---------------------------------------------------------------- commands
 
-#[derive(serde::Serialize)]
+#[derive(Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IslandInfo {
     canvas_width: u32,
     canvas_height: u32,
+    /// Monitor scale factor: island sizes in the settings are multiplied by it.
+    scale: f64,
     glass: bool,
+}
+
+fn info(island: &Island) -> IslandInfo {
+    let (canvas_width, canvas_height) = geometry::canvas_size(geometry::scale());
+    IslandInfo {
+        canvas_width,
+        canvas_height,
+        scale: geometry::scale(),
+        glass: island.glass.lock().unwrap().is_enabled(),
+    }
 }
 
 #[tauri::command]
 pub fn island_info(island: State<'_, Island>) -> IslandInfo {
-    IslandInfo {
-        canvas_width: geometry::CANVAS_WIDTH,
-        canvas_height: geometry::CANVAS_HEIGHT,
-        glass: island.glass.lock().unwrap().is_enabled(),
-    }
+    info(&island)
 }
 
 /// The frontend reports where the island is going; the hover hit-area
@@ -126,7 +137,10 @@ pub fn island_reposition(
     let placement = settings.0.lock().unwrap().placement;
     let origin = window::position(&window, placement).map_err(|e| e.to_string())?;
     *island.shared.origin.lock().unwrap() = origin;
-    island.glass.lock().unwrap().sync_bounds()
+    island.glass.lock().unwrap().sync_bounds()?;
+    // The monitor (or its scaling) may have changed: resize the island too.
+    let _ = app.emit("island://info", info(&island));
+    Ok(())
 }
 
 /// Switches between the glass and the solid themes. Creating the glass

@@ -506,18 +506,18 @@ function IslandSection({ s, write }: SectionProps) {
         <Range label="Hover delay" unit="ms" min={0} max={800} step={10} value={s.hoverOpenDelayMs} onChange={(v) => write({ hoverOpenDelayMs: v })} />
       </Card>
       <Card title="Pill (desktop)">
-        <Range label="Width" unit="px" min={120} max={360} step={1} value={s.compactWidth} onChange={(v) => write({ compactWidth: v })} />
-        <Range label="Height" unit="px" min={24} max={48} step={1} value={s.compactHeight} onChange={(v) => write({ compactHeight: v })} />
-        <Range label="Corner radius" unit="px" min={4} max={24} step={0.5} value={s.cornerRadius} onChange={(v) => write({ cornerRadius: v })} />
+        <Range label="Width" unit="px" min={220} max={280} step={1} value={s.compactWidth} onChange={(v) => write({ compactWidth: v })} />
+        <Range label="Height" unit="px" min={36} max={44} step={1} value={s.compactHeight} onChange={(v) => write({ compactHeight: v })} />
+        <Range label="Corner radius" unit="px" min={4} max={22} step={0.5} value={s.cornerRadius} onChange={(v) => write({ cornerRadius: v })} />
       </Card>
       <Card title="Line (app in front)">
-        <Range label="Width" unit="px" min={60} max={320} step={1} value={s.lineWidth} onChange={(v) => write({ lineWidth: v })} />
-        <Range label="Thickness" unit="px" min={2} max={10} step={0.5} value={s.lineThickness} onChange={(v) => write({ lineThickness: v })} />
+        <Range label="Width" unit="px" min={120} max={150} step={1} value={s.lineWidth} onChange={(v) => write({ lineWidth: v })} />
+        <Range label="Thickness" unit="px" min={3} max={5} step={0.5} value={s.lineThickness} onChange={(v) => write({ lineThickness: v })} />
       </Card>
       <Card title="Expanded">
-        <Range label="Width" unit="px" min={300} max={680} step={1} value={s.expandedWidth} onChange={(v) => write({ expandedWidth: v })} />
-        <Range label="Height" unit="px" min={120} max={420} step={1} value={s.expandedHeight} onChange={(v) => write({ expandedHeight: v })} />
-        <Range label="Corner radius" unit="px" min={16} max={60} step={0.5} value={s.expandedRadius} onChange={(v) => write({ expandedRadius: v })} />
+        <Range label="Width" unit="px" min={440} max={500} step={1} value={s.expandedWidth} onChange={(v) => write({ expandedWidth: v })} />
+        <Range label="Height" unit="px" min={200} max={260} step={1} value={s.expandedHeight} onChange={(v) => write({ expandedHeight: v })} />
+        <Range label="Corner radius" unit="px" min={45} max={60} step={0.5} value={s.expandedRadius} onChange={(v) => write({ expandedRadius: v })} />
       </Card>
       <Card title="Widgets">
         <Toggle label="Lyrics" hint="Synced lyrics for the playing track, when available" value={s.lyricsEnabled} onChange={(v) => write({ lyricsEnabled: v })} />

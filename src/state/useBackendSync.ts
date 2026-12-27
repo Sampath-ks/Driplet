@@ -5,6 +5,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { ipc } from "@/lib/ipc";
 import type {
   AudioOutput,
+  IslandInfo,
   BrightnessState,
   ClipItem,
   FocusState,
@@ -29,7 +30,10 @@ export function useBackendSync() {
     // Initial snapshot. Failures leave defaults in place; the island still runs.
     ipc.settings.get().then((settings) => set({ settings })).catch(console.error);
     ipc.features().then((features) => set({ features })).catch(console.error);
-    ipc.island.info().then((info) => set({ glass: info.glass })).catch(console.error);
+    const applyInfo = (info: IslandInfo) =>
+      set({ glass: info.glass, canvas: { width: info.canvasWidth, height: info.canvasHeight, scale: info.scale } });
+    ipc.island.info().then(applyInfo).catch(console.error);
+    on<IslandInfo>("island://info", applyInfo);
     ipc.island.desktop().then((desktop) => set({ desktop })).catch(console.error);
     ipc.audio.getVolume().then((volume) => set({ volume })).catch(console.error);
     ipc.audio.getMicMuted().then((micMuted) => set({ micMuted })).catch(console.error);
